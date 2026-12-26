@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
+- Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
+- `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).
 - `j resume --changes` reports `no_commit` on a new branch with no commits. The interactive dashboard explains how to recover a missing saved project (#538, #690).
 - Failed `forbid` checks suggest how to list matches without showing file names by default (#679).
 - Receipt points to the network after a server timeout and to the remote settings when the remote leads back to this repository. It explains a missing Git installation and reports an ignored system SSH command when `GIT_SSH` is set (#684, #568, #632, #614).
@@ -271,11 +274,16 @@ These exit codes changed:
 | Receipt, departure or sweep with a submodule url that leads to a local path | 0 | 1 |
 | `j dashboard` with a damaged `.git`, plain or `--json` | 0 | 2 |
 | `j doctor` in a shallow clone, or with a refused Git variable | 0 | 1 |
-| `j spec validate` with a quoted name, a trailing comment or an invisible character in `forbid` | 0 | 64 |
+| `j doctor` in a clone whose branch has an upstream and a second remote is configured | 1 | 0 |
+| `j doctor` when `.git/HEAD` contains an invalid value | 0 | 2 |
+| `j departure` with a branch without an upstream on a commit already on a cached remote branch | 2 | 0 |
+| `j forget --all` when `sessions.v1` is damaged | 2 | 0 |
+| `j spec validate`, `j spec check` and `j receipt --spec` with a quoted name, a trailing comment or an invisible character in `forbid` | 0 | 64 |
+| `j spec check` with `forbid` naming a path inside a committed submodule | 0 | 2 |
 | `j spec check` started inside a bare repository, without `GIT_DIR` | 0 | 2 |
 | `-h` after a command | 64 | 0 |
 
-More evidence is checked, so other commands can also move from 0 to 1 (a new warning) or 2 (UNKNOWN). In particular:
+Other exit codes also changed, in either direction, where commands check more evidence or validate settings more strictly. In particular:
 
 - `j pause` saves nothing and returns 2 when inherited Git variables point at another repository, or after 10 seconds of waiting for another writer.
 - Git and SSH are found through absolute PATH entries only.

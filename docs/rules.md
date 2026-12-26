@@ -48,7 +48,7 @@ Invalid input, duplicate operands and a required path matching a forbidden opera
 
 ## Finding a mistake
 
-A message such as `Invalid spec at line 7: duplicate path, see line 4.` gives the refused line, then the earlier one. Count blank lines and comments when locating them. LF and CRLF each end one line. `conflicting rules, see line 4` means that both rules cannot pass together: line 4 can also name a parent directory. The parser stops at the first error.
+A message such as `Invalid spec at line 7: duplicate path, see line 4.` gives the refused line, then the earlier one. Count blank lines and comments when locating them. LF and CRLF each end one line. `executable already includes require; keep only executable, see line 4` means both `require` and `executable` name the same file, so remove the `require` line. `conflicting rules, see line 4` means that both rules cannot pass together: line 4 can also name a parent directory. The parser stops at the first error.
 
 A refused path or pattern has one of these reasons. The message never repeats your text.
 
@@ -97,6 +97,8 @@ A failed `require` or `executable` rule can be followed by one hint when the rea
 A passing `forbid` rule can also have a hint: `this revision has a match in different letter case`. The commit has for example `Build/` or `MAIN.O` while the rules are `forbid build` and `forbid *.o`. The result stays `PASS` because names are compared exactly. If the entry should be excluded too, add a rule with its spelling. Only the letters A to Z are compared this way. In the same way, `this revision has a match with its accented letters stored in another form` means that the commit has an entry that looks the same as the excluded name.
 
 Without `--show-paths`, a failed `forbid` rule has a fixed hint pointing to `--show-paths` (in `j spec check`), or to `j spec check` with `--show-paths` and `--commit` when the checked commit is not HEAD (in `j receipt --spec`). The hint names no committed file and is omitted when `--show-paths` is passed.
+
+Adding a matching path to `.gitignore` does not clear a failed `forbid` rule once the file is already committed, because Git keeps tracking committed files. Remove it from the index with `git rm --cached -- PATH` (or `git rm -r --cached -- DIR` for a directory), commit, push and run `j receipt --spec ~/handin.rules` again with the same rules file. The file stays in your working directory and remains in earlier commits of the history.
 
 A passing `executable` rule can have a hint about the [first line of a script](#scripts-with-windows-line-ends).
 
