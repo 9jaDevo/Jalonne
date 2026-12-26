@@ -409,9 +409,14 @@ void write_path_advice(FILE *out, const struct session *s, enum saved_worktree_s
                 fputs("Next     Run j doctor in that folder. This saved entry is kept.\n", out);
             return;
         }
-        fputs("         The path exists, but cannot be opened as the saved repository.\n"
-              "Next     Check its .git before you change anything there. This saved entry is kept.\n",
-              out);
+        if (S_ISLNK(st.st_mode)) /* Jalonne refuses a link by design; its target is not shown. */
+            fprintf(out, "         The saved path is a symbolic link, so it is not opened.\n"
+                    "Next     Run j pause%s in the real folder, then forget the old entry. "
+                    "This saved entry is kept.\n", *s->note ? " with the note" : "");
+        else
+            fputs("         The path exists, but cannot be opened as the saved repository.\n"
+                  "Next     Check its .git before you change anything there. This saved entry is kept.\n",
+                  out);
     } else if (errno == ENOENT || errno == ENOTDIR) {
         fprintf(out, "         Nothing exists at the saved path. %s kept.\n",
                 *s->note ? "The saved note is" : "This saved entry is");
