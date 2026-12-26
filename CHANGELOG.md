@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
+- Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
 - `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).
 - `j resume --changes` reports `no_commit` on a new branch with no commits. The interactive dashboard explains how to recover a missing saved project (#538, #690).
 - Failed `forbid` checks suggest how to list matches without showing file names by default (#679).

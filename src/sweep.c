@@ -521,9 +521,9 @@ int sweep(int argc, char **argv)
             printf("Limit of %d projects reached: older ones may have been dropped and are not "
                    "checked. Run j departure in their folder.\n", SESSION_LIMIT);
         if (comparable)
-            puts("Revision changed: j resume N --changes lists committed paths (N is the row number).");
+            puts("Revision changed: j resume N --changes lists committed paths (N is the displayed session number).");
         if (commits[SAVED_COMMIT_UNREFERENCED])
-            puts("Saved commit in no branch or tag: an amend, a rebase or a squash merge after deleting the branch also causes this.\n"
+            puts("Saved commit in no branch or tag: an amend, a rebase or a squash merge followed by deleting the branch also causes this.\n"
                  "Review it with j resume N before you record a new pause.");
         if (commits[SAVED_COMMIT_UNKNOWN])
             puts("Saved commit unknown: Git could not tell whether a branch or tag still contains it.");

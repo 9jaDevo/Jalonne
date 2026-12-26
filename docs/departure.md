@@ -407,7 +407,7 @@ Review and save any real edits first. Do not commit line-ending changes just to 
 
 ## When a file looks modified right after a clone on macOS or Windows
 
-If a teammate on Linux commits two paths that differ only by letter case, such as `Makefile` and `makefile`, a default macOS or Windows volume can hold only one of them. A fresh clone already shows one modified file, and `j departure` and `j receipt` exit 1. Running `git restore .`, `git add` or `git commit -a` does not clear the alert because both tracked names lead to the same file on disk.
+If a teammate on Linux commits two paths that differ only by letter case, such as `Makefile` and `makefile`, a default macOS or Windows volume can hold only one of them. If the contents differ, a fresh clone may show a modified file. Both `j departure` and `j receipt` can report it. Do not use `git add` or `git commit -a` to clear the warning. They can record the same contents under both names and leave the collision in place.
 
 List tracked paths that match except for letter case:
 
@@ -415,16 +415,9 @@ List tracked paths that match except for letter case:
 git ls-files | awk '{k=tolower($0); a[k]=a[k]?a[k] ORS $0:$0; c[k]++} END{for(k in c) if(c[k]>1) print a[k]}'
 ```
 
-Agree with your team on which spelling to keep, then remove the duplicate entry from the index or rename one of them, restore the kept file, commit and push:
+Save any local edits separately. Compare the committed versions with `git diff HEAD:Makefile HEAD:makefile` and agree with your team on what to keep. Make the fix in a clean clone on a case-sensitive filesystem where both files are visible.
 
-```sh
-git rm --cached makefile
-git restore Makefile
-git commit -m "Remove duplicate makefile entry"
-git push
-```
-
-If both files hold different content that you need to keep, rename one of them on a case-sensitive system or copy its content to a distinct filename before running `git rm --cached` on the colliding entry.
+If you need both files, give one a distinct name with `git mv makefile makefile.extra`. If you only need `Makefile`, remove the duplicate with `git rm -- makefile`. Review `git diff --cached` before committing and pushing the change.
 
 ## Embedded Git repositories
 
