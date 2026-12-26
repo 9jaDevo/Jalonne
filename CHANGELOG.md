@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
 - Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
 - Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
 - `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).
