@@ -127,6 +127,8 @@ The rule stays `PASS`, because your instructions decide whether this matters. To
 
 `tr` removes every carriage return, so review `git diff --cached` before you commit. Using `cat` keeps the executable bit. If Git converts line ends in your clone, the file on disk can differ from the committed one: check the commit again with `j spec check`. To keep LF in every clone, add the line `*.sh text eol=lf` to `.gitattributes`.
 
+The rule also covers other `.sh` files. A script committed with CRLF can then stay modified even in a fresh clone. Save unrelated edits first. From the repository root, stage `.gitattributes` and run `git add --renormalize .`. This reapplies the rules to all tracked files and can stage other edits too. Review `git diff --cached` and commit only the rule and the intended conversions.
+
 Jalonne reads only local Git objects under 64 KiB (65,536 bytes), with at most two Git calls for every 16 `executable` rules. It never reads the working copy for this, runs the script or prints its content. The hint `first line not checked for a carriage return: file too large, or a Git object unreadable` means that nothing is known about the line ends. Files are read in groups of 16, so one unreadable object also gives this hint to the others of its group. Only the first line is examined: no hint does not mean that the script works.
 
 ### What a pass does not tell

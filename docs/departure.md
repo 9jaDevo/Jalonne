@@ -401,9 +401,11 @@ When the Git call of a check times out, is killed or cannot start, the detail sa
 
 ## When every text file looks modified under WSL
 
-If you cloned with Git for Windows and run `j departure` in WSL, the modified count can include every text file, even before you edit anything. Git for Windows may have written CRLF line endings with `core.autocrlf=true`. Git in WSL uses its own configuration and may see those line endings as changes. Check `git status` and run `git ls-files --eol` in WSL. A row with `i/lf` and `w/crlf` means the index uses LF and the working copy uses CRLF.
+If `j departure` reports modified files before you edit anything, review and save any real changes first. In WSL, run `git status`, `git ls-files --eol` and `git diff`. Check which of these applies:
 
-Review and save any real edits first. Do not commit line-ending changes just to clear the warning. Use one Git installation per checkout. For work in WSL, make a separate clone with Git inside your Linux home directory and keep the Windows checkout for Git for Windows.
+- **`i/lf` and `w/crlf`.** The index has LF. Git for Windows may have written CRLF with `core.autocrlf=true`, and Git in WSL may see a change. Do not commit line endings just to clear this warning. Use one Git installation per checkout. For WSL, clone with Git inside your Linux home directory.
+- **`i/crlf` with a `text` or `eol` rule.** If the rule calls for LF in the index but the commit still contains CRLF, `git restore` cannot fix the commit. Check the rule with your team. To apply it to tracked files, run `git add --renormalize .` at the repository root, review `git diff --cached` and commit the intended [line-ending changes](rules.md#scripts-with-windows-line-ends).
+- **Only `old mode` and `new mode` in `git diff`.** Check `git diff --summary`. If the filesystem cannot reliably preserve the executable bit, `git config --local core.fileMode false` makes Git ignore those changes in this clone. Keep mode tracking on if the changes are intentional. With tracking off, stage a new script with `git add -- run.sh`, then use `git update-index --chmod=+x -- run.sh` to mark it executable in the index. Check `git diff --cached` before committing.
 
 ## When a file looks modified right after a clone on macOS or Windows
 
