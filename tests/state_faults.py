@@ -128,7 +128,7 @@ def directory_sync():
         assert report(first, "resume")["session"]["note"] == code
 
     # The change is visible but unconfirmed, so report exit 2 and keep it.
-    for code in ("EIO", "ENOSPC"):
+    for code in ("EIO", "ESTALE", "ENOSPC"):
         failed = report(first, "pause", f"unconfirmed {code}", code=2, FAULT_SYNC=code)
         assert set(failed) == {"schema", "error", "error_code"}
         assert failed["error_code"] == "saved_unconfirmed"
@@ -256,8 +256,8 @@ def storage_errors():
     run(first, binary, "pause", "PRIVATE_NOTE")
     saved = sessions.read_bytes()
 
-    def failed(*args, **faults):
-        proc = sp.run((binary, *args), cwd=home, env=dict(env, **faults),
+    def failed(*args, cwd=home, **faults):
+        proc = sp.run((binary, *args), cwd=cwd, env=dict(env, **faults),
                       stdin=sp.DEVNULL, capture_output=True, timeout=15)
         assert proc.returncode == 2 and not proc.stdout, (args, faults, proc)
         assert sessions.read_bytes() == saved, (args, faults)
@@ -270,11 +270,39 @@ def storage_errors():
         assert b"removed" not in message.lower(), (selector, message)
 
     # A device error is not damage, so never suggest erasing the history.
-    message = failed("recent", FAULT_READ=sessions.name)
-    assert b"damaged" not in message and b"forget --all" not in message, message
-    result = report(home, "recent", code=2, FAULT_READ=sessions.name)
-    assert result["error_code"] == "other", result
-    assert names(report(home, "recent")) == ["first"]
+    advice = "The disk or network filesystem reported an I/O error. Check it and retry."
+
+    def check_io(message):
+        assert advice in message, message
+        for wrong in ("permissions", "format", "damaged", "forget --all"):
+            assert wrong not in message, message
+
+    for code in ("EIO", "ESTALE"):
+        faults = dict(FAULT_READ=sessions.name, FAULT_READ_CODE=code)
+        for args in (("recent",), ("resume",), ("pause", "new note"), ("forget", "1")):
+            message = failed(*args, cwd=first, **faults)
+            check_io(message.decode())
+            if args[0] != "forget":
+                result = report(first, *args, code=2, **faults)
+                assert result["error_code"] == "other", result
+                check_io(result["error"])
+        assert names(report(home, "recent")) == ["first"]
+
+    # With two entries a selective forget needs to write a replacement file.
+    run(second, binary, "pause", "PRIVATE_OTHER")
+    saved = sessions.read_bytes()
+    for code in ("EIO", "ESTALE"):
+        for fault in ("FAULT_WRITE", "FAULT_FILE_SYNC", "FAULT_CLOSE"):
+            faults = {fault: code}
+            for args in (("pause", "new note"), ("forget", "1")):
+                check_io(failed(*args, cwd=first, **faults).decode())
+                assert not list(state.glob(".sessions.*"))
+                if args[0] == "pause":
+                    result = report(first, *args, code=2, **faults)
+                    assert result["error_code"] == "other", result
+                    check_io(result["error"])
+                    assert sessions.read_bytes() == saved
+        assert names(report(home, "recent")) == ["second", "first"]
     run(home, binary, "forget", "--all")
 
 

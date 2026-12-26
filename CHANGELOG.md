@@ -46,6 +46,7 @@ Schema 1 stays, and members are only added. A script that compares whole check o
 
 ### Fixed
 
+- Saved-history commands name a disk or network filesystem I/O error and advise checking it before retrying, instead of suggesting a permissions or format problem. Exit codes and JSON error codes stay the same ([#528](https://github.com/Fallrod2/Jalonne/issues/528)).
 - After `ref not advertised`, `j receipt` no longer suggests a push that cannot help when `--branch` names a local tag, `--tag` names a local branch, or the local tag has different letter case ([#621](https://github.com/Fallrod2/Jalonne/issues/621)).
 - Departure, receipt and sweep ignore a `.DS_Store` file left by Finder in a submodule folder without a repository. They return their usual result instead of exit 2 when it is the only file there, and pause, resume and the dashboard no longer warn ([#624](https://github.com/Fallrod2/Jalonne/issues/624)).
 - Pause, resume, departure, sweep and the dashboard say that Git cannot start and name `j doctor` when `git version` itself fails, for example without the macOS command line tools or with a broken user configuration. Exit codes and JSON codes do not change ([#625](https://github.com/Fallrod2/Jalonne/issues/625)).

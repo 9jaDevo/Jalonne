@@ -33,8 +33,15 @@ static inline void fault_event(const char *event, const char *detail)
     }
 }
 
-/* FAULT_READ names a file whose first read fails with EIO. */
-static int fault_read_fd = -1;
+/* FAULT_READ names a file whose first read fails with EIO (or FAULT_READ_CODE).
+ * FAULT_WRITE and FAULT_CLOSE fail a temporary session file's write or close. */
+static int fault_read_fd = -1, fault_session_fd = -1;
+
+static inline int fault_io_code(const char *name)
+{
+    return fault_setting(name, "EIO") ? EIO :
+           fault_setting(name, "ESTALE") ? ESTALE : 0;
+}
 
 /* Complete another writer's commit after the reader opens the old file and
  * before it can inspect it. FILE.next replaces FILE, or FILE disappears.
@@ -52,6 +59,9 @@ static inline int fault_openat(int dir, const char *name, int flags, ...)
     int fd = openat(dir, name, flags, mode);
     if (fd >= 0 && fault_setting("FAULT_READ", name))
         fault_read_fd = fd;
+    if (fd >= 0 && (flags & O_CREAT) && !strncmp(name, ".sessions.", 10) &&
+        (fault_io_code("FAULT_WRITE") || fault_io_code("FAULT_CLOSE")))
+        fault_session_fd = fd;
     if (fd >= 0 && fault_setting("FAULT_REPLACE", name)) {
         char next[64];
         snprintf(next, sizeof next, "%s.next", name);
@@ -66,10 +76,34 @@ static inline ssize_t fault_read(int fd, void *data, size_t size)
 {
     if (fd == fault_read_fd) {
         fault_read_fd = -1;
-        errno = EIO;
+        int code = fault_io_code("FAULT_READ_CODE");
+        errno = code ? code : EIO;
         return -1;
     }
     return read(fd, data, size);
+}
+
+static inline ssize_t fault_write(int fd, const void *data, size_t size)
+{
+    int code = fd == fault_session_fd ? fault_io_code("FAULT_WRITE") : 0;
+    if (code) {
+        errno = code;
+        return -1;
+    }
+    return write(fd, data, size);
+}
+
+static inline int fault_close(int fd)
+{
+    int code = fd == fault_session_fd ? fault_io_code("FAULT_CLOSE") : 0;
+    if (fd == fault_session_fd)
+        fault_session_fd = -1;
+    int rc = close(fd);
+    if (!rc && code) {
+        errno = code;
+        return -1;
+    }
+    return rc;
 }
 
 /* FAULT_KILL stops the process just before the first call of that name. */
@@ -103,7 +137,8 @@ static inline int fault_fcntl(int fd, int command, ...)
     return rc;
 }
 
-/* FAULT_SYNC names the errno returned for directories. EINTR occurs once. */
+/* FAULT_SYNC names the errno returned for directories. EINTR occurs once.
+ * FAULT_FILE_SYNC fails regular file synchronization instead. */
 static inline int fault_fsync(int fd)
 {
     fault_kill("fsync");
@@ -115,11 +150,18 @@ static inline int fault_fsync(int fd)
     snprintf(inode, sizeof inode, "%llu", (unsigned long long)st.st_ino);
     fault_event(S_ISDIR(st.st_mode) ? "sync-directory" : "sync-file", inode);
     if (S_ISDIR(st.st_mode)) {
-        int code = fault_setting("FAULT_SYNC", "EIO") ? EIO :
-                   fault_setting("FAULT_SYNC", "ENOSPC") ? ENOSPC :
+        int code = fault_io_code("FAULT_SYNC");
+        if (!code)
+            code = fault_setting("FAULT_SYNC", "ENOSPC") ? ENOSPC :
                    fault_setting("FAULT_SYNC", "EINVAL") ? EINVAL :
                    fault_setting("FAULT_SYNC", "ENOTSUP") ? ENOTSUP :
                    fault_setting("FAULT_SYNC", "EINTR") && !interrupted++ ? EINTR : 0;
+        if (code) {
+            errno = code;
+            return -1;
+        }
+    } else {
+        int code = fault_io_code("FAULT_FILE_SYNC");
         if (code) {
             errno = code;
             return -1;
@@ -178,6 +220,8 @@ static inline int fault_fstatat(int dir, const char *name, struct stat *st, int 
 #define fstatat fault_fstatat
 #define openat fault_openat
 #define read(fd, data, size) fault_read(fd, data, size)
+#define write(fd, data, size) fault_write(fd, data, size)
+#define close fault_close
 #define fcntl fault_fcntl
 #define fsync fault_fsync
 #define renameat fault_renameat
