@@ -121,7 +121,7 @@ For example, in a disposable repository with `j` on PATH and a reviewed checklis
 exec j spec check "$HOME/handin.rules"
 ```
 
-This hook checks HEAD. If you run `git push origin other-branch` while on a different branch, HEAD and the commit being pushed can differ. To verify another local branch, pass its full commit ID with `--commit`. Run `j receipt` after pushing to check what the remote advertises.
+This hook checks HEAD. If you run `git push origin other-branch` while on a different branch, HEAD and the commit being pushed can differ. To verify another local branch, pass its full commit ID with `--commit`. After pushing that branch, run `j receipt --remote origin --branch other-branch --spec "$HOME/handin.rules"` to check the advertised commit against the same rules.
 
 ### Scripts with Windows line ends
 
@@ -180,7 +180,7 @@ Put `forbid *.Identifier` in your checklist to catch this suffix at any depth. I
 To spot common incompatible names in the latest commit, run this from the repository root in a shell such as Bash in WSL. It examines each path component, including folder names, and prints suspect paths with special characters escaped. It only reads the commit tree.
 
 ```sh
-python3 - <<'PY'
+python3 -I - <<'PY'
 import subprocess
 
 paths = subprocess.check_output(

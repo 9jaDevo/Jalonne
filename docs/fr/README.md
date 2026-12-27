@@ -247,7 +247,7 @@ Les rapports de Jalonne sont en anglais. Voici les statuts que tu peux y lire.
 | `UNKNOWN` | Jalonne manque d’informations pour conclure. |
 | `SKIPPED` | Jalonne n’a pas effectué ce contrôle ou n’affiche ici qu’un signalement. |
 
-Pour examiner les changements locaux, lance `git diff --cached` pour les changements ajoutés à l’index (`staged`), `git diff` pour les modifications pas encore ajoutées (`unstaged`, ou `modified` dans `j departure`), et `git ls-files --others --exclude-standard` pour les fichiers non suivis (`untracked`).
+Pour examiner les changements locaux, lance `git diff --cached` pour les changements ajoutés à l’index (`staged`), `git diff` pour les modifications pas encore ajoutées (`unstaged`, ou `modified` dans `j departure`), et `git ls-files --others --exclude-standard :/` pour les fichiers non suivis (`untracked`).
 
 ### Les lignes qui demandent une action
 
@@ -362,7 +362,7 @@ La ligne `revision` compare ton HEAD local au commit du serveur. Une ligne `hint
 
 Lance `git fetch origin` avant de lire `origin/main`. Si un push est refusé, le serveur a des commits que tu n’as pas : récupère-les et relis-les. Ne force pas le push, car tu pourrais effacer le travail d’un camarade. Ne déplace pas non plus un tag déjà publié. S’il lui manque une correction, applique les règles de nouveau rendu des consignes.
 
-`synchronized` compare les commits. Une fusion peut conserver ton commit dans l’historique tout en supprimant un fichier qu’il ajoutait. Vérifie les fichiers du rendu avec `j receipt --require CHEMIN` ou `j receipt --spec FICHIER`. Après une pause, `j resume --changes` affiche les chemins modifiés par les commits. Avant de récupérer une branche `origin/main` déjà actualisée par `git fetch`, lance `git diff --no-renames --name-status --diff-filter=D HEAD origin/main` pour voir les fichiers supprimés entre les deux versions.
+`synchronized` compare les commits. Une fusion peut conserver ton commit dans l’historique tout en supprimant un fichier qu’il ajoutait. Vérifie les fichiers du rendu avec `j receipt --require CHEMIN` ou `j receipt --spec FICHIER`. Après une pause, `j resume --changes` affiche les chemins qui diffèrent entre le commit de la pause et le HEAD local. Avant de récupérer une branche `origin/main` déjà actualisée par `git fetch`, lance `git diff --no-renames --name-status --diff-filter=D HEAD origin/main` pour voir les fichiers supprimés entre les deux versions.
 
 ### Plusieurs adresses d’envoi
 
