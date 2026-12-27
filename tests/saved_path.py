@@ -13,6 +13,7 @@ if not __debug__:
 ABSENT = "Nothing exists at the saved path. "
 PRESENT = "The path exists, but cannot be opened as the saved repository."
 CLOSED = "The path exists, but its folder cannot be opened."
+LINK = "The saved path is a symbolic link, so it is not opened."
 UNSURE = "The saved path cannot be checked, so it may still exist."
 SWEEP = "Worktree unavailable: j resume N says what is at the saved path and what to do next.\n"
 
@@ -27,11 +28,13 @@ def check(expected, code=1):
     before = history.read_bytes()
     text = run(home, binary, "resume", code=code)
     assert "Warning  Saved worktree unavailable.\n" in text, text
-    assert [line for line in (ABSENT, PRESENT, CLOSED, UNSURE) if line in text] == [expected], text
+    assert [line for line in (ABSENT, PRESENT, CLOSED, LINK, UNSURE) if line in text] == [expected], text
     assert "private note" in text and "kept." in text, text
-    if "forget" in text:
+    if expected == LINK:
+        assert "j pause with the note in the real folder, then forget" in text, text
+    elif "forget" in text:
         assert text.index("j pause there") < text.index("then forget"), text
-    assert ("forget" in text) == (expected == ABSENT), text
+    assert ("forget" in text) == (expected in (ABSENT, LINK)), text
     report = json.loads(run(home, binary, "resume", "--json", code=code))
     assert report["current"] is None and report["changed"] is None, report
     assert not {"error", "error_code"} & set(report), report
@@ -70,6 +73,13 @@ with tempfile.TemporaryDirectory(prefix="jalonne-saved-path-") as directory:
     check(ABSENT)
     parent.unlink()
     (home / "unmounted").rename(parent)
+    (home / "moved").rename(repo)
+
+    repo.rename(home / "moved")
+    repo.symlink_to(home / "moved")
+    text = check(LINK)
+    assert str(home / "moved") not in text, text # The target is never printed.
+    repo.unlink()
     (home / "moved").rename(repo)
 
     (repo / ".git").rename(home / "hidden")

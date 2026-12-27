@@ -127,6 +127,7 @@ In JSON, ordinary `resume` and each `sweep` row have `saved_commit`: `contained`
 Plain resume and the interactive saved context view in `j -i` then say what was found at the saved path and what to do next. Your note and the saved entry stay unchanged.
 
 - Nothing exists there. If the project is on a disk that is not connected, connect it and try again. If the project moved, [move the note](#move-a-note-after-renaming-a-project) with a new pause first, and forget the old entry only afterwards.
+- The saved path is itself a symbolic link. Jalonne does not open a link, and the output does not show its target. Run `j pause` with the note in the real folder, then forget the old entry.
 - The path exists but cannot be opened as the saved repository, for example because its `.git` is gone or a folder above it became a symbolic link. Check its `.git` before you change anything there.
 - The folder exists but you cannot open it. Check your access to it.
 - The path cannot be checked, for example because a folder above it is not accessible. The project may still be there.
