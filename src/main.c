@@ -9,12 +9,14 @@
 #include "shell.h"
 #include "sweep.h"
 #include "workspace.h"
+#include <langinfo.h>
 #include <locale.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #ifndef JARVIS_VERSION
 #define JARVIS_VERSION "development"
@@ -117,6 +119,17 @@ int main(int argc, char **argv)
         sigaction(SIGPIPE, &action, NULL) ||
         sigaction(SIGXFSZ, &action, NULL))
         return 2;
+    /* Decorative glyphs follow the requested terminal codeset. Keep UTF-8
+     * internally for inspecting path names, even in an ASCII locale. */
+    const char *locale = getenv("LC_ALL");
+    if (!locale || !*locale)
+        locale = getenv("LC_CTYPE");
+    if (!locale || !*locale)
+        locale = getenv("LANG");
+    if (locale && *locale && setlocale(LC_CTYPE, "")) {
+        const char *codeset = nl_langinfo(CODESET);
+        dashboard_set_utf8(!strcasecmp(codeset, "UTF-8") || !strcasecmp(codeset, "UTF8"));
+    }
     if (!setlocale(LC_CTYPE, "C.UTF-8") && !setlocale(LC_CTYPE, "en_US.UTF-8"))
         setlocale(LC_CTYPE, "");
     int result = argc < 1 ? dispatch(0, argv) : dispatch(argc - 1, argv + 1);
