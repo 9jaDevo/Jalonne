@@ -13,6 +13,26 @@
 #include <wchar.h>
 #include <wctype.h>
 
+const char *directional_mark_escape(wchar_t wc)
+{
+    switch (wc) {
+    case 0x061c:
+        return "\\u061c";
+    case 0x200e:
+        return "\\u200e";
+    case 0x200f:
+        return "\\u200f";
+    default:
+        return NULL;
+    }
+}
+
+static bool bidi_control(wchar_t wc)
+{
+    return directional_mark_escape(wc) || (wc >= 0x202a && wc <= 0x202e) ||
+           (wc >= 0x2066 && wc <= 0x2069);
+}
+
 /* Preserve printable UTF-8 while keeping terminal controls out of reports. */
 void write_text(FILE *out, const char *text, bool json)
 {
@@ -27,8 +47,7 @@ void write_text(FILE *out, const char *text, bool json)
             fprintf(out, json ? "\\u%04x" : "\\x%02x", (unsigned)(unsigned char)*p++);
             continue;
         }
-        if (!iswprint(wc) || (wc >= 0x202a && wc <= 0x202e) ||
-            (wc >= 0x2066 && wc <= 0x2069)) {
+        if (!iswprint(wc) || bidi_control(wc)) {
             unsigned value = (unsigned)wc;
             if (json && value > 0xffff) {
                 value -= 0x10000;
@@ -60,9 +79,7 @@ bool printable_path(const char *path)
     for (const char *p = path; *p;) {
         wchar_t wc;
         size_t n = mbrtowc(&wc, p, MB_CUR_MAX, &state);
-        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) ||
-            wc == 0x061c || wc == 0x200e || wc == 0x200f ||
-            (wc >= 0x202a && wc <= 0x202e) || (wc >= 0x2066 && wc <= 0x2069))
+        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) || bidi_control(wc))
             return false;
         p += n;
     }

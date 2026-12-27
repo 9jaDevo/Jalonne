@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
 - `j` shows the offline dashboard safely when launched with an empty argument vector (#163).
 - Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
 - Spec validation explains why an `executable` rule already covers `require` for the same path (#495).

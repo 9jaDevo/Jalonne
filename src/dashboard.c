@@ -643,8 +643,8 @@ static size_t row_length(const char *p, int width)
     int cells = 0;
     while (p[used] && p[used] != '\n') {
         int size;
-        bool unsafe; /* The text is already escaped. */
-        size_t n = glyph(p + used, &size, &unsafe);
+        const char *replacement; /* The text is already escaped. */
+        size_t n = glyph(p + used, &size, &replacement);
         if (cells + size > width)
             return space && p[used] != ' ' ? space : used;
         if (p[used] == ' ' && cells > width / 2)
