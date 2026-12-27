@@ -110,6 +110,19 @@ Submodule contents are not inspected. When the commit contains a submodule, the 
 
 If the commit cannot be resolved, its row says whether Git 2.45 or newer is required, no Git repository was found, or the commit is unavailable (for example before the first commit). See [local schema 1](specifications/local-check.md).
 
+### Run a checklist from a Git hook
+
+A `pre-commit` hook runs before the new commit exists. Since `j spec check` reads HEAD, the result applies to the previous commit. Use `post-commit` for feedback after committing or `pre-push` to block a push when the check fails.
+
+For example, in a disposable repository with `j` on PATH and a reviewed checklist at `$HOME/handin.rules`, save this as the executable file `.git/hooks/pre-push`:
+
+```sh
+#!/bin/sh
+exec j spec check "$HOME/handin.rules"
+```
+
+This hook checks HEAD. If you run `git push origin other-branch` while on a different branch, HEAD and the commit being pushed can differ. To verify another local branch, pass its full commit ID with `--commit`. Run `j receipt` after pushing to check what the remote advertises.
+
 ### Scripts with Windows line ends
 
 A script written on Windows can be committed with CR LF line ends. If its first line is `#!/bin/sh` followed by a carriage return, the system looks for an interpreter whose name ends with that character, and `./run.sh` does not start. When a file of an `executable` rule starts with `#!` and its first line ends with CR LF in the checked commit, `j spec check` and `j receipt --spec` add this hint:
