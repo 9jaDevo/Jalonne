@@ -6,6 +6,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import shutil
 import signal
 import struct
 import subprocess as sp
@@ -336,7 +337,10 @@ with tempfile.TemporaryDirectory(prefix="jarvis-overview-") as directory:
     exercise(narrow=False)
     assert run(home, binary, "recent", "--json") == before
     multiline_note()
-    locales = run(home, "locale", "-a").decode().splitlines()
+    # musl provides C.UTF-8 even on minimal images without the locale utility.
+    locales = ["C.UTF-8"]
+    if shutil.which("locale", path=env["PATH"]):
+        locales = run(home, "locale", "-a").decode().splitlines()
     utf8_locale = next((name for name in locales
                         if name.lower().replace("-", "").endswith("utf8")), None)
     if utf8_locale:

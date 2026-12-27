@@ -121,7 +121,12 @@ int main(int argc, char **argv)
         return 2;
     /* Decorative glyphs follow the requested terminal codeset. Keep UTF-8
      * internally for inspecting path names, even in an ASCII locale. */
-    if (setlocale(LC_CTYPE, "")) {
+    const char *locale = getenv("LC_ALL");
+    if (!locale || !*locale)
+        locale = getenv("LC_CTYPE");
+    if (!locale || !*locale)
+        locale = getenv("LANG");
+    if (locale && *locale && setlocale(LC_CTYPE, "")) {
         const char *codeset = nl_langinfo(CODESET);
         dashboard_set_utf8(!strcasecmp(codeset, "UTF-8") || !strcasecmp(codeset, "UTF8"));
     }

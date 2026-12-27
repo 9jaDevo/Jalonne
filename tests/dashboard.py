@@ -106,7 +106,10 @@ with tempfile.TemporaryDirectory(prefix="jarvis-dashboard-") as directory:
     assert not list(home.iterdir()), "dashboard initialized an empty home"
 
     # The terminal's codeset controls decorative rules, not path decoding or JSON.
-    locales = run(home, "locale", "-a").stdout.decode().splitlines()
+    # musl provides C.UTF-8 even on minimal images without the locale utility.
+    locales = ["C.UTF-8"]
+    if shutil.which("locale", path=env["PATH"]):
+        locales = run(home, "locale", "-a").stdout.decode().splitlines()
     utf8_locale = next((name for name in locales
                         if name.lower().replace("-", "").endswith("utf8")), None)
     c_lines = terminal_lines(home, 80, plain=False, LC_ALL="C", NO_COLOR="1",

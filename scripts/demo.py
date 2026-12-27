@@ -7,6 +7,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import shutil
 import struct
 import subprocess as sp
 import tempfile
@@ -87,8 +88,11 @@ def session(home, live):
         if "NO_COLOR" in os.environ:
             env["NO_COLOR"] = "1"
         return sp.run([J, "-i"], cwd=cwd, env=env).returncode
-    locales = sp.check_output(["locale", "-a"], env={**env, "LC_ALL": "C"},
-                              timeout=10).decode().splitlines()
+    # musl provides C.UTF-8 even on minimal images without the locale utility.
+    locales = ["C.UTF-8"]
+    if shutil.which("locale", path=env["PATH"]):
+        locales = sp.check_output(["locale", "-a"], env={**env, "LC_ALL": "C"},
+                                  timeout=10).decode().splitlines()
     utf8_locale = next((name for name in locales
                         if name.lower().replace("-", "").endswith("utf8")), None)
     if not utf8_locale:
