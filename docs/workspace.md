@@ -75,7 +75,7 @@ If a tool already produces your next step, send the text through a pipe or redir
 
 Jalonne reads until EOF or the input limit. It removes one final LF or CRLF and preserves internal line breaks. The remaining note must be 1 to 1024 bytes and contain no NUL. Empty, oversized or interactive input returns 64. A read error returns 2. Invalid input leaves saved entries unchanged. Choose exactly one note source. Use `j pause -- --stdin` to save the literal word `--stdin`. Keep secrets out of notes and use `--json` only if you intend to print the note.
 
-Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
+Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The directional marks U+061C, U+200E and U+200F appear as `\u061c`, `\u200e` and `\u200f` in notes, paths and names. Ordinary Arabic and Hebrew letters remain unchanged. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
 
 ## Pause from a Git hook
 

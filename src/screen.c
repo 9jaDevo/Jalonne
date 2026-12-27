@@ -2,6 +2,7 @@
 #include "screen.h"
 #include "names.h"
 #include "terminal.h"
+#include "workspace.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,7 +54,7 @@ void place_cursor(int row, int column)
 }
 
 /* Marks that may follow a base without taking a cell. An explicit list keeps
- * zero-width format characters, including bidi controls and joiners, visible as '?'. */
+ * zero-width format characters, including bidi controls and joiners, visible. */
 static bool combining(wchar_t wc)
 {
     static const struct { unsigned long first, last; } marks[] = {
@@ -70,20 +71,28 @@ static bool combining(wchar_t wc)
     return false;
 }
 
-size_t glyph(const char *p, int *cells, bool *unsafe)
+size_t glyph(const char *p, int *cells, const char **replacement)
 {
     mbstate_t state = {0};
     wchar_t wc;
     size_t n = mbrtowc(&wc, p, MB_CUR_MAX, &state);
-    *unsafe = n == (size_t)-1 || n == (size_t)-2;
-    if (*unsafe)
-        n = 1;
-    *cells = *unsafe ? -1 : wcwidth(wc);
+    if (n == (size_t)-1 || n == (size_t)-2) {
+        *cells = 1;
+        *replacement = "?";
+        return 1;
+    }
+    *replacement = directional_mark_escape(wc);
+    if (*replacement) {
+        *cells = (int)strlen(*replacement);
+        return n;
+    }
+    *cells = wcwidth(wc);
     if (*cells <= 0 || !iswprint(wc)) {
         *cells = 1;
-        *unsafe = true;
+        *replacement = "?";
+        return n;
     }
-    if (*unsafe || wc == L'/')
+    if (wc == L'/')
         return n;
     bool narrow = *cells == 1;
     for (;;) {
@@ -104,15 +113,15 @@ void field(const char *p, int width, bool pad)
 {
     while (*p && (whole || width > 0)) {
         int cells;
-        bool unsafe;
-        size_t n = glyph(p, &cells, &unsafe);
+        const char *replacement;
+        size_t n = glyph(p, &cells, &replacement);
         if (!whole && (cells > width || (cells == width && p[n]))) {
             putchar('~');
             width--;
             break;
         }
-        if (unsafe)
-            putchar('?');
+        if (replacement)
+            fputs(replacement, stdout);
         else
             fwrite(p, 1, n, stdout);
         width -= cells;
@@ -122,21 +131,18 @@ void field(const char *p, int width, bool pad)
         printf("%*s", width, "");
 }
 
-#define TEXT_LIMIT sizeof(((struct session *)0)->root)
+#define TEXT_LIMIT (3 * sizeof(((struct session *)0)->root))
 
-/* Copy text as field() would show it. The output is never longer than the input. */
+/* Copy text as field() would show it. A two-byte mark can expand to six bytes. */
 static void printable(char *out, const char *p)
 {
     while (*p) {
         int cells;
-        bool unsafe;
-        size_t n = glyph(p, &cells, &unsafe);
-        if (unsafe)
-            *out++ = '?';
-        else {
-            memcpy(out, p, n);
-            out += n;
-        }
+        const char *replacement;
+        size_t n = glyph(p, &cells, &replacement);
+        size_t shown = replacement ? strlen(replacement) : n;
+        memcpy(out, replacement ? replacement : p, shown);
+        out += shown;
         p += n;
     }
     *out = 0;
@@ -147,8 +153,8 @@ static int text_width(const char *p)
     int total = 0;
     while (*p) {
         int cells;
-        bool unsafe;
-        p += glyph(p, &cells, &unsafe);
+        const char *replacement;
+        p += glyph(p, &cells, &replacement);
         total += cells;
     }
     return total;
@@ -159,8 +165,8 @@ static const char *fitting_tail(const char *p, int width, int total)
 {
     while (*p && total > width) {
         int cells;
-        bool unsafe;
-        p += glyph(p, &cells, &unsafe);
+        const char *replacement;
+        p += glyph(p, &cells, &replacement);
         total -= cells;
     }
     return p;
@@ -171,9 +177,9 @@ static void elide(char *out, const char *p, int head, int width)
 {
     const char *tail = p;
     int cells, used = 0;
-    bool unsafe;
+    const char *replacement;
     while (*tail) {
-        size_t n = glyph(tail, &cells, &unsafe);
+        size_t n = glyph(tail, &cells, &replacement);
         if (used + cells > head)
             break;
         memcpy(out, tail, n);
@@ -214,8 +220,8 @@ static bool shorten(char *out, const char *suffix, int n, int width)
     }
     for (int skip = n - width; skip >= 0 && *suffix; skip--) {
         int cells;
-        bool unsafe;
-        suffix += glyph(suffix, &cells, &unsafe);
+        const char *replacement;
+        suffix += glyph(suffix, &cells, &replacement);
     }
     if (!*suffix)
         return false;
@@ -229,8 +235,8 @@ static void clip(char *out, const char *p, int width)
 {
     while (*p && width > 0) {
         int cells;
-        bool unsafe;
-        size_t n = glyph(p, &cells, &unsafe);
+        const char *replacement;
+        size_t n = glyph(p, &cells, &replacement);
         if (cells > width || (cells == width && p[n])) {
             *out++ = '~';
             break;
