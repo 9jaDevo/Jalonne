@@ -170,6 +170,9 @@ const char *state_failure(void)
         return "The state filesystem does not support file locks. Set XDG_STATE_HOME to "
                "a directory on a local disk.";
     switch (errno) {
+    case EIO:
+    case ESTALE:
+        return "The disk or network filesystem reported an I/O error. Check it and retry.";
     case ENOSPC:
     case EDQUOT:
     case EFBIG:
