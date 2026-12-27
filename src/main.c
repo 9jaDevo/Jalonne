@@ -119,6 +119,6 @@ int main(int argc, char **argv)
         return 2;
     if (!setlocale(LC_CTYPE, "C.UTF-8") && !setlocale(LC_CTYPE, "en_US.UTF-8"))
         setlocale(LC_CTYPE, "");
-    int result = dispatch(argc - 1, argv + 1);
+    int result = argc < 1 ? dispatch(0, argv) : dispatch(argc - 1, argv + 1);
     return fflush(stdout) == EOF || ferror(stdout) ? 2 : result;
 }
