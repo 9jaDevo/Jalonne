@@ -340,6 +340,8 @@ La ligne `revision` compare ton HEAD local au commit du serveur. Une ligne `hint
 
 Lance `git fetch origin` avant de lire `origin/main`. Si un push est refusé, le serveur a des commits que tu n’as pas : récupère-les et relis-les. Ne force pas le push, car tu pourrais effacer le travail d’un camarade. Ne déplace pas non plus un tag déjà publié. S’il lui manque une correction, applique les règles de nouveau rendu des consignes.
 
+`synchronized` compare les commits. Une fusion peut conserver ton commit dans l’historique tout en supprimant un fichier qu’il ajoutait. Vérifie les fichiers du rendu avec `j receipt --require CHEMIN` ou `j receipt --spec FICHIER`. Après une pause, `j resume --changes` affiche les chemins modifiés par les commits. Avant de récupérer une branche `origin/main` déjà actualisée par `git fetch`, lance `git diff --no-renames --name-status --diff-filter=D HEAD origin/main` pour voir les fichiers supprimés entre les deux versions.
+
 ### Plusieurs adresses d’envoi
 
 Avec plusieurs adresses, Git met son cache à jour dès qu’une seule accepte le push. `j departure` et `j sweep` peuvent donc ne signaler aucune alerte, même si le serveur de l’école n’a pas tes commits. Les commandes ci-dessous vérifient chaque adresse. Si la ligne `remote` indique `multiple or different fetch and push URLs`, tes push partent vers une autre adresse que celle de `git fetch`, ou vers plusieurs adresses. La première commande les affiche toutes.
