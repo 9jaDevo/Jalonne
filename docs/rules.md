@@ -151,9 +151,43 @@ A checklist passes whenever its own rules pass; exit 0 does not prove that every
 | Maximum file size | Rules do not check byte sizes | `git ls-tree -r -l --full-tree HEAD` |
 | No compiled program or binary under any name | Suffix rules miss extensionless binaries | `git diff --numstat --no-ext-diff --no-textconv "$(git hash-object -t tree /dev/null)" HEAD` (Git marks files it considers binary with `-` `-`. Attributes and heuristics can miss binaries. Inspect unfamiliar files without running them.) |
 | No folder of a given name at any depth (such as `**/build`) | Literal `forbid` paths start at the repository root | `git ls-tree -r -d --name-only --full-tree HEAD` |
+| Tracked names must be usable on Windows | A suffix rule can reject sidecar files, but a checklist has no general Windows name rule | [Check Windows-incompatible names](#windows-incompatible-names) |
 | Specific text inside a file (such as `AUTHORS`) | Rules check tracked paths and mode only, not file text | `git show HEAD:AUTHORS` |
 | Tag name pattern | Rules do not inspect tag names | Compare the tag name by eye against the instructions, then pass the exact name to `j receipt --tag NAME` |
 | More than 64 rules (for example 20 exercises with 4 files each) | One checklist holds at most 64 rules | Split the rules into several checklist files and check them one after the other |
+
+### Windows-incompatible names
+
+Copying a file with a Windows `Zone.Identifier` stream into the Linux filesystem in WSL can leave a separate file, such as `src/main.c:Zone.Identifier`. This occurred with PowerShell `Copy-Item` to the WSL filesystem. WSL's `cp` did not create the sidecar in the same test. If a sidecar is committed, Git for Windows can reject the checkout because of the colon in the tracked name.
+
+Put `forbid *.Identifier` in your checklist to catch this suffix at any depth. It also matches other tracked names ending in `.Identifier`. The pattern `forbid *:Zone.Identifier` is invalid because suffix patterns must start with `*.`.
+
+To spot common incompatible names in the latest commit, run this from the repository root in a shell such as Bash in WSL. It examines each path component, including folder names, and prints suspect paths with special characters escaped. It only reads the commit tree.
+
+```sh
+python3 - <<'PY'
+import subprocess
+
+paths = subprocess.check_output(
+    ["git", "ls-tree", "-rz", "--name-only", "--full-tree", "HEAD"]
+)
+devices = {"CON", "PRN", "AUX", "NUL"}
+devices.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+for entry in paths.split(b"\0"):
+    if not entry:
+        continue
+    path = entry.decode("utf-8", "surrogateescape")
+    if any(
+        part.endswith((" ", "."))
+        or part.split(".", 1)[0].rstrip(" ").upper() in devices
+        or any(ord(char) < 32 or char in '<>:"\\|?*' for char in part)
+        for part in path.split("/")
+    ):
+        print(ascii(path))
+PY
+```
+
+The check covers reserved characters and device names, plus trailing spaces and dots. For other Windows constraints, including path lengths, see [Microsoft's file naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 
 ## See why a rule failed
 
