@@ -16,7 +16,7 @@ import tempfile
 import termios
 import time
 
-from pty_checks import FRAME, assert_restored, screen, settings, visible
+from pty_checks import FRAME, assert_restored, browse as browse_frames, screen, settings, visible
 
 binary = str(Path(sys.argv[1]).resolve())
 if not __debug__:
@@ -321,7 +321,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-pty-") as tmp:
                         ("\u0915\u093f\u0924\u093e\u092c", "\u0915\u093f\u0924\u093e\u092c"),
                         ("\u1112\u1161\u11ab", "\u1112\u1161\u11ab"),
                         ("\u0301lead", "?lead"),
-                        ("a\u202eb\u200dc\u061cd", "a?b?c?d"),
+                        ("a\u202eb\u200dc\u061cd", r"a?b?c\u061cd"),
                         ("e\x1b\u0301", "e??")):
         line = next(x for x in plain(project(name)).decode().splitlines() if "NOW" in x)
         assert line.split("NOW")[1].split("  /  ")[0].strip() == shown, (name, line)
@@ -393,6 +393,32 @@ with tempfile.TemporaryDirectory(prefix="jarvis-pty-") as tmp:
     assert before[0] == "Current worktree: outer", before
     assert after[0] == "Current worktree: plain", after
     print("ok departure view names the inspected worktree after a project changed")
+
+    # The three directional marks have a visible spelling in full and compact
+    # views. Expanded glyphs consume six cells; no raw mark may reach the TTY.
+    marks = "\u061c\u200e\u200f"
+    spelling = r"\u061c\u200e\u200f"
+    letters = "\u0645\u05e9"
+    repo = project("project-" + marks)
+    sp.run(["git", "symbolic-ref", "HEAD", "refs/heads/topic-" + marks],
+           cwd=repo, env=env, check=True)
+    sp.run([binary, "pause", "note-" + marks + letters], cwd=repo, env=env,
+           capture_output=True, check=True)
+    output = plain(repo).decode()
+    assert "project-" + spelling in output and "topic-" + spelling in output, repr(output)
+    for size in ((24, 92), (14, 38)):
+        frames = browse_frames([binary, "-i"], repo, env, *size, [b"\r"])
+        text = "\n".join(frames[-1][0])
+        assert all(mark not in text for mark in marks), repr(text)
+        if size[1] >= 92:
+            assert all(value in text for value in ("project-" + spelling, "topic-" + spelling,
+                                                   "note-" + spelling + letters)), repr(text)
+    frames = browse_frames([binary, "-i"], repo, env, 24, 92, [b"s", b"\r"])
+    text = "\n".join(frames[-1][0])
+    assert "note-" + spelling + letters in text and "project-" + spelling in text, repr(text)
+    assert all(mark not in text for mark in marks), repr(text)
+    print("ok directional marks escaped in dashboard, detail and sweep notes")
+
     print("ok terminal movement, private detail, snapshot time, resize, refresh, styles and signal cleanup, blocked-output resize")
 
 

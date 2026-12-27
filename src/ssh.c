@@ -125,7 +125,7 @@ static bool setting(const char *text)
         "PreferredAuthentications", "ProxyJump", "PubkeyAcceptedAlgorithms",
         "PubkeyAcceptedKeyTypes", "PubkeyAuthentication", "ServerAliveCountMax",
         "ServerAliveInterval", "StrictHostKeyChecking", "TCPKeepAlive", "UpdateHostKeys",
-        "User", "VerifyHostKeyDNS", NULL
+        "UseKeychain", "User", "VerifyHostKeyDNS", NULL
     };
     static const char *const paths[] = {
         "CertificateFile", "ControlPath", "GlobalKnownHostsFile", "IdentityAgent",

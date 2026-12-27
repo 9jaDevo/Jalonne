@@ -49,6 +49,8 @@ The message on standard error names the check that stopped the command. It does 
 | Invalid projects.v1 | Run `j scan --clear`, then scan again. |
 | Cannot read, remove or write projects.v1 | Check the disk, free space, file size limits and the state directory, then retry. |
 
+If the scan reports `Directory unreadable`, run `find ~/dev > /dev/null` using the same root you passed to `j scan`. GNU and BSD find print errors for directories they cannot read. The diagnostic may also list paths that Jalonne skips: it does not descend into detected clones, dot-prefixed directories or directories with the skipped names described above. An unreadable directory in one of those skipped subtrees does not stop the scan.
+
 The message about unsafe permissions gives this location in a fixed form, never your real path. The state directory is `$XDG_STATE_HOME/jarvis` when `XDG_STATE_HOME` is absolute, otherwise `~/.local/state/jarvis`.
 
 ## Local data and scripting

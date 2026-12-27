@@ -75,7 +75,7 @@ If a tool already produces your next step, send the text through a pipe or redir
 
 Jalonne reads until EOF or the input limit. It removes one final LF or CRLF and preserves internal line breaks. The remaining note must be 1 to 1024 bytes and contain no NUL. Empty, oversized or interactive input returns 64. A read error returns 2. Invalid input leaves saved entries unchanged. Choose exactly one note source. Use `j pause -- --stdin` to save the literal word `--stdin`. Keep secrets out of notes and use `--json` only if you intend to print the note.
 
-Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
+Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The directional marks U+061C, U+200E and U+200F appear as `\u061c`, `\u200e` and `\u200f` in notes, paths and names. Ordinary Arabic and Hebrew letters remain unchanged. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
 
 ## Pause from a Git hook
 
@@ -127,6 +127,7 @@ In JSON, ordinary `resume` and each `sweep` row have `saved_commit`: `contained`
 Plain resume and the interactive saved context view in `j -i` then say what was found at the saved path and what to do next. Your note and the saved entry stay unchanged.
 
 - Nothing exists there. If the project is on a disk that is not connected, connect it and try again. If the project moved, [move the note](#move-a-note-after-renaming-a-project) with a new pause first, and forget the old entry only afterwards.
+- The saved path is itself a symbolic link. Jalonne does not open a link, and the output does not show its target. Run `j pause` with the note in the real folder, then forget the old entry.
 - The path exists but cannot be opened as the saved repository, for example because its `.git` is gone or a folder above it became a symbolic link. Check its `.git` before you change anything there.
 - The folder exists but you cannot open it. Check your access to it.
 - The path cannot be checked, for example because a folder above it is not accessible. The project may still be there.
@@ -182,6 +183,7 @@ Pause, recent, resume and forget exit 2 and name the cause when Jalonne can iden
 | Cause | What to do |
 | --- | --- |
 | No space, quota or file size limit | Free space or raise the limit, then retry. |
+| Disk or network filesystem I/O error | Check the disk or network connection and retry when it works again. A history file that cannot be read now is not necessarily damaged. Do not use `j forget --all` for this error. |
 | Home disk read-only or with fixed permissions | The default state directory under your home cannot be created or given the required private permissions. Set `XDG_STATE_HOME` to an absolute directory on a writable local disk that you own, and keep the same value for later commands, as in `export XDG_STATE_HOME=/path/to/private/state`. Entries saved earlier stay in the old directory. |
 | Filesystem without file locks | Some network homes offer no working locks. Pause and forget then change nothing, because a write without a lock could lose another update. Set `XDG_STATE_HOME` to an absolute directory on a local disk, and keep the same value for later commands. Entries saved earlier stay in the old directory. |
 | State directory inside the worktree or scan root | Common when your home directory is itself a Git repository. `j doctor` reports it from that worktree. Set `XDG_STATE_HOME` to an absolute directory outside it, and keep the same value for later commands. |

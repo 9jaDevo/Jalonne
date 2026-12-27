@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+- The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
+- A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
+- Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
+- `j` shows the offline dashboard safely when launched with an empty argument vector (#163).
 - Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
 - Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
 - `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).
 - `j resume --changes` reports `no_commit` on a new branch with no commits. The interactive dashboard explains how to recover a missing saved project (#538, #690).
 - Failed `forbid` checks suggest how to list matches without showing file names by default (#679).
 - Receipt points to the network after a server timeout and to the remote settings when the remote leads back to this repository. It explains a missing Git installation and reports an ignored system SSH command when `GIT_SSH` is set (#684, #568, #632, #614).
+- Resume says when the saved path is a symbolic link, not a repository, and advises to run `j pause` in the real folder (#490).
 - Source checkouts keep LF line endings with `core.autocrlf=true`. The quickstart demo stays in its temporary directory even with `CDPATH` set (#686, #685).
+- Builds use 64-bit file offsets and inode numbers, including on 32-bit Linux, avoiding false worktree errors on filesystems with large inode numbers. Saved history formats stay unchanged ([#365](https://github.com/Fallrod2/Jalonne/issues/365)).
 
 ## [0.9.0](https://github.com/Fallrod2/Jalonne/releases/tag/v0.9.0) — 2026-12-25
 
@@ -46,6 +52,7 @@ Schema 1 stays, and members are only added. A script that compares whole check o
 
 ### Fixed
 
+- Saved-history commands name a disk or network filesystem I/O error and advise checking it before retrying, instead of suggesting a permissions or format problem. Exit codes and JSON error codes stay the same ([#528](https://github.com/Fallrod2/Jalonne/issues/528)).
 - After `ref not advertised`, `j receipt` no longer suggests a push that cannot help when `--branch` names a local tag, `--tag` names a local branch, or the local tag has different letter case ([#621](https://github.com/Fallrod2/Jalonne/issues/621)).
 - Departure, receipt and sweep ignore a `.DS_Store` file left by Finder in a submodule folder without a repository. They return their usual result instead of exit 2 when it is the only file there, and pause, resume and the dashboard no longer warn ([#624](https://github.com/Fallrod2/Jalonne/issues/624)).
 - Pause, resume, departure, sweep and the dashboard say that Git cannot start and name `j doctor` when `git version` itself fails, for example without the macOS command line tools or with a broken user configuration. Exit codes and JSON codes do not change ([#625](https://github.com/Fallrod2/Jalonne/issues/625)).

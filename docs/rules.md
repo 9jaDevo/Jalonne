@@ -110,6 +110,19 @@ Submodule contents are not inspected. When the commit contains a submodule, the 
 
 If the commit cannot be resolved, its row says whether Git 2.45 or newer is required, no Git repository was found, or the commit is unavailable (for example before the first commit). See [local schema 1](specifications/local-check.md).
 
+### Run a checklist from a Git hook
+
+A `pre-commit` hook runs before the new commit exists. Since `j spec check` reads HEAD, the result applies to the previous commit. Use `post-commit` for feedback after committing or `pre-push` to block a push when the check fails.
+
+For example, in a disposable repository with `j` on PATH and a reviewed checklist at `$HOME/handin.rules`, save this as the executable file `.git/hooks/pre-push`:
+
+```sh
+#!/bin/sh
+exec j spec check "$HOME/handin.rules"
+```
+
+This hook checks HEAD. If you run `git push origin other-branch` while on a different branch, HEAD and the commit being pushed can differ. To verify another local branch, pass its full commit ID with `--commit`. After pushing that branch, run `j receipt --remote origin --branch other-branch --spec "$HOME/handin.rules"` to check the advertised commit against the same rules.
+
 ### Scripts with Windows line ends
 
 A script written on Windows can be committed with CR LF line ends. If its first line is `#!/bin/sh` followed by a carriage return, the system looks for an interpreter whose name ends with that character, and `./run.sh` does not start. When a file of an `executable` rule starts with `#!` and its first line ends with CR LF in the checked commit, `j spec check` and `j receipt --spec` add this hint:
@@ -126,6 +139,8 @@ The rule stays `PASS`, because your instructions decide whether this matters. To
     git commit -m "Use LF line ends in run.sh"
 
 `tr` removes every carriage return, so review `git diff --cached` before you commit. Using `cat` keeps the executable bit. If Git converts line ends in your clone, the file on disk can differ from the committed one: check the commit again with `j spec check`. To keep LF in every clone, add the line `*.sh text eol=lf` to `.gitattributes`.
+
+The rule also covers other `.sh` files. A script committed with CRLF can then stay modified even in a fresh clone. Save unrelated edits first. From the repository root, stage `.gitattributes` and run `git add --renormalize .`. This reapplies the rules to all tracked files and can stage other edits too. Review `git diff --cached` and commit only the rule and the intended conversions.
 
 Jalonne reads only local Git objects under 64 KiB (65,536 bytes), with at most two Git calls for every 16 `executable` rules. It never reads the working copy for this, runs the script or prints its content. The hint `first line not checked for a carriage return: file too large, or a Git object unreadable` means that nothing is known about the line ends. Files are read in groups of 16, so one unreadable object also gives this hint to the others of its group. Only the first line is examined: no hint does not mean that the script works.
 
@@ -151,9 +166,43 @@ A checklist passes whenever its own rules pass; exit 0 does not prove that every
 | Maximum file size | Rules do not check byte sizes | `git ls-tree -r -l --full-tree HEAD` |
 | No compiled program or binary under any name | Suffix rules miss extensionless binaries | `git diff --numstat --no-ext-diff --no-textconv "$(git hash-object -t tree /dev/null)" HEAD` (Git marks files it considers binary with `-` `-`. Attributes and heuristics can miss binaries. Inspect unfamiliar files without running them.) |
 | No folder of a given name at any depth (such as `**/build`) | Literal `forbid` paths start at the repository root | `git ls-tree -r -d --name-only --full-tree HEAD` |
+| Tracked names must be usable on Windows | A suffix rule can reject sidecar files, but a checklist has no general Windows name rule | [Check Windows-incompatible names](#windows-incompatible-names) |
 | Specific text inside a file (such as `AUTHORS`) | Rules check tracked paths and mode only, not file text | `git show HEAD:AUTHORS` |
 | Tag name pattern | Rules do not inspect tag names | Compare the tag name by eye against the instructions, then pass the exact name to `j receipt --tag NAME` |
 | More than 64 rules (for example 20 exercises with 4 files each) | One checklist holds at most 64 rules | Split the rules into several checklist files and check them one after the other |
+
+### Windows-incompatible names
+
+Copying a file with a Windows `Zone.Identifier` stream into the Linux filesystem in WSL can leave a separate file, such as `src/main.c:Zone.Identifier`. This occurred with PowerShell `Copy-Item` to the WSL filesystem. WSL's `cp` did not create the sidecar in the same test. If a sidecar is committed, Git for Windows can reject the checkout because of the colon in the tracked name.
+
+Put `forbid *.Identifier` in your checklist to catch this suffix at any depth. It also matches other tracked names ending in `.Identifier`. The pattern `forbid *:Zone.Identifier` is invalid because suffix patterns must start with `*.`.
+
+To spot common incompatible names in the latest commit, run this from the repository root in a shell such as Bash in WSL. It examines each path component, including folder names, and prints suspect paths with special characters escaped. It only reads the commit tree.
+
+```sh
+python3 -I - <<'PY'
+import subprocess
+
+paths = subprocess.check_output(
+    ["git", "ls-tree", "-rz", "--name-only", "--full-tree", "HEAD"]
+)
+devices = {"CON", "PRN", "AUX", "NUL"}
+devices.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+for entry in paths.split(b"\0"):
+    if not entry:
+        continue
+    path = entry.decode("utf-8", "surrogateescape")
+    if any(
+        part.endswith((" ", "."))
+        or part.split(".", 1)[0].rstrip(" ").upper() in devices
+        or any(ord(char) < 32 or char in '<>:"\\|?*' for char in part)
+        for part in path.split("/")
+    ):
+        print(ascii(path))
+PY
+```
+
+The check covers reserved characters and device names, plus trailing spaces and dots. For other Windows constraints, including path lengths, see [Microsoft's file naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 
 ## See why a rule failed
 

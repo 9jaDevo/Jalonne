@@ -5,8 +5,11 @@
 #include "store.h"
 #include <stdbool.h>
 #include <stdio.h>
+#include <wchar.h>
 
 int workspace(int argc, char **argv);
+/* Directional marks whose visible spelling is also used in compact views. */
+const char *directional_mark_escape(wchar_t wc);
 void write_string(const char *text, bool json);
 void write_text(FILE *out, const char *text, bool json);
 /* Plain text with each saved line indented under a nine-column label. */

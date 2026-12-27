@@ -13,6 +13,26 @@
 #include <wchar.h>
 #include <wctype.h>
 
+const char *directional_mark_escape(wchar_t wc)
+{
+    switch (wc) {
+    case 0x061c:
+        return "\\u061c";
+    case 0x200e:
+        return "\\u200e";
+    case 0x200f:
+        return "\\u200f";
+    default:
+        return NULL;
+    }
+}
+
+static bool bidi_control(wchar_t wc)
+{
+    return directional_mark_escape(wc) || (wc >= 0x202a && wc <= 0x202e) ||
+           (wc >= 0x2066 && wc <= 0x2069);
+}
+
 /* Preserve printable UTF-8 while keeping terminal controls out of reports. */
 void write_text(FILE *out, const char *text, bool json)
 {
@@ -27,8 +47,7 @@ void write_text(FILE *out, const char *text, bool json)
             fprintf(out, json ? "\\u%04x" : "\\x%02x", (unsigned)(unsigned char)*p++);
             continue;
         }
-        if (!iswprint(wc) || (wc >= 0x202a && wc <= 0x202e) ||
-            (wc >= 0x2066 && wc <= 0x2069)) {
+        if (!iswprint(wc) || bidi_control(wc)) {
             unsigned value = (unsigned)wc;
             if (json && value > 0xffff) {
                 value -= 0x10000;
@@ -60,9 +79,7 @@ bool printable_path(const char *path)
     for (const char *p = path; *p;) {
         wchar_t wc;
         size_t n = mbrtowc(&wc, p, MB_CUR_MAX, &state);
-        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) ||
-            wc == 0x061c || wc == 0x200e || wc == 0x200f ||
-            (wc >= 0x202a && wc <= 0x202e) || (wc >= 0x2066 && wc <= 0x2069))
+        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) || bidi_control(wc))
             return false;
         p += n;
     }
@@ -409,9 +426,14 @@ void write_path_advice(FILE *out, const struct session *s, enum saved_worktree_s
                 fputs("Next     Run j doctor in that folder. This saved entry is kept.\n", out);
             return;
         }
-        fputs("         The path exists, but cannot be opened as the saved repository.\n"
-              "Next     Check its .git before you change anything there. This saved entry is kept.\n",
-              out);
+        if (S_ISLNK(st.st_mode)) /* Jalonne refuses a link by design; its target is not shown. */
+            fprintf(out, "         The saved path is a symbolic link, so it is not opened.\n"
+                    "Next     Run j pause%s in the real folder, then forget the old entry. "
+                    "This saved entry is kept.\n", *s->note ? " with the note" : "");
+        else
+            fputs("         The path exists, but cannot be opened as the saved repository.\n"
+                  "Next     Check its .git before you change anything there. This saved entry is kept.\n",
+                  out);
     } else if (errno == ENOENT || errno == ENOTDIR) {
         fprintf(out, "         Nothing exists at the saved path. %s kept.\n",
                 *s->note ? "The saved note is" : "This saved entry is");

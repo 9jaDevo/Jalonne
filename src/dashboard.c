@@ -643,8 +643,8 @@ static size_t row_length(const char *p, int width)
     int cells = 0;
     while (p[used] && p[used] != '\n') {
         int size;
-        bool unsafe; /* The text is already escaped. */
-        size_t n = glyph(p + used, &size, &unsafe);
+        const char *replacement; /* The text is already escaped. */
+        size_t n = glyph(p + used, &size, &replacement);
         if (cells + size > width)
             return space && p[used] != ' ' ? space : used;
         if (p[used] == ' ' && cells > width / 2)
@@ -880,6 +880,13 @@ static int browse(struct board *b, struct screen *v)
     return result;
 }
 
+static bool terminal_utf8;
+
+void dashboard_set_utf8(bool utf8)
+{
+    terminal_utf8 = utf8;
+}
+
 int dashboard(int argc, char **argv)
 {
     bool json = false, plain = false, interactive = false;
@@ -913,7 +920,7 @@ int dashboard(int argc, char **argv)
         return 64;
     }
     struct screen v = {.interactive = interactive, .color = tty && !plain && !getenv("NO_COLOR"),
-                       .utf8 = tty && !plain && MB_CUR_MAX > 1};
+                       .utf8 = tty && !plain && terminal_utf8};
     dimensions(&v);
     struct board *b = calloc(1, sizeof *b);
     /* The terminal is still in its normal mode, so Ctrl-C needs no cleanup. */

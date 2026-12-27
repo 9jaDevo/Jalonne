@@ -49,6 +49,30 @@ with tempfile.TemporaryDirectory(prefix="jalonne-json-unicode-") as directory:
     assert b"before" not in recent and chr(0x1FFFE).encode() not in recent
     print("ok workspace JSON preserves BMP, non-BMP and printable Unicode")
 
+    # Directional marks must not reorder terminal labels. The original text
+    # and ordinary Arabic and Hebrew letters remain intact in stored JSON.
+    marks = "\u061c\u200e\u200f"
+    letters = "\u0645\u05e9"
+    escaped = r"\u061c\u200e\u200f"
+    name, branch, note = "project-" + marks, "topic-" + marks, "note-" + marks + letters
+    bidi = root / name
+    run(root, "git", "init", "-b", branch, bidi)
+    run(bidi, "git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+        "commit", "-q", "--allow-empty", "-m", "baseline")
+    run(bidi, binary, "pause", note)
+    for args, code, wanted in (
+            (("resume",), 0, ("project-" + escaped, "topic-" + escaped,
+                              "note-" + escaped + letters)),
+            (("recent",), 0, ("project-" + escaped, "topic-" + escaped)),
+            (("sweep",), 2, ("project-" + escaped,))):
+        output = run(root, binary, *args, code=code).decode()
+        assert all(mark not in output for mark in marks), (args, repr(output))
+        assert all(text in output for text in wanted), (args, repr(output))
+    saved = json.loads(run(root, binary, "resume", "--json"))["session"]
+    assert (saved["root"], saved["branch"], saved["note"]) == (str(bidi), branch, note)
+    run(root, binary, "forget", "1")
+    print("ok directional marks escaped in resume, recent and sweep; JSON unchanged")
+
     # Only invalid UTF-8 gains a byte-exact member. Valid output has no new key.
     def session(*args, cwd=root):
         return json.loads(run(cwd, binary, *args, "--json"))["session"]
