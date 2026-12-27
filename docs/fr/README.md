@@ -135,7 +135,7 @@ Sous WSL, si `j departure` signale que tous les fichiers texte sont modifiés ap
 
 Dans `other_branches`, `without cached upstream` compte les branches sans copie connue sur un serveur, par exemple jamais envoyées : regarde-les d’abord. `whose cached upstream is gone` compte celles dont la branche distante a disparu, souvent après une fusion. Des commits ajoutés après la fusion donnent le même résultat. `whose upstream is not a branch on the server` compte celles qui suivent une pull request ou une merge request : [ne les envoie pas](../departure.md#branches-that-follow-a-pull-or-merge-request). Avant de supprimer une telle branche, lance `git fetch`, puis compare-la avec la branche principale : `git log origin/main..refs/heads/BRANCHE` et `git diff origin/main refs/heads/BRANCHE`. Le nom court montrerait un tag du même nom à la place. Le [guide du départ](../departure.md) explique comment lire ces résultats.
 
-`j departure`, `j sweep` et `j receipt` laissent de côté les fichiers ignorés par Git et le contenu des sous-modules. Pour lister les fichiers ignorés, lance `git status --ignored`. `j sweep` ignore aussi les autres branches et les mises de côté (`git stash`). Pour les examiner, lance `j departure` dans la copie de travail concernée.
+`j departure`, `j sweep` et `j receipt` laissent de côté les fichiers ignorés par Git et le contenu des sous-modules. Pour lister les fichiers ignorés, lance `git status --ignored`. `j sweep` ignore aussi les autres branches, les mises de côté (`git stash`) et les tags locaux, même pour un projet marqué `CLEAN`. Pour les examiner, lance `j departure` dans la copie de travail concernée.
 
 | Résultat de `j sweep` | Signification |
 | --- | --- |
@@ -226,6 +226,20 @@ La validation contrôle la syntaxe. Le reçu vérifie les [règles](../rules.md)
 Pour `j receipt`, le code de sortie **0** indique qu’aucun contrôle effectué n’a signalé d’échec, d’avertissement ni d’information manquante. Lis quand même les lignes `SKIPPED` : elles peuvent signaler un point à vérifier toi-même. **1** signale un échec ou un avertissement. **2** indique un résultat incomplet et peut aussi accompagner un échec. **64** signale des arguments invalides. Lis chaque ligne, en particulier `UNKNOWN` (information manquante) et `SKIPPED` (contrôle ignoré ou simple signalement). Voir les [lignes à lire](#les-lignes-qui-demandent-une-action).
 
 Depuis la version 0.6.0, `j forget --project api` efface la session et la note du projet sélectionné. Les fichiers restent en place. Si le nom est absent ou désigne plusieurs sessions, aucune entrée n’est supprimée.
+
+### Lire les rapports en anglais
+
+Les rapports de Jalonne sont en anglais. Voici les statuts que tu peux y lire.
+
+| Statut | Signification |
+| --- | --- |
+| `PASS` | Le contrôle a réussi. |
+| `WARNING` | Un point mérite ton attention, par exemple des modifications encore locales. |
+| `FAIL` | Le résultat ne respecte pas le critère contrôlé. |
+| `UNKNOWN` | Jalonne manque d’informations pour conclure. |
+| `SKIPPED` | Jalonne n’a pas effectué ce contrôle ou n’affiche ici qu’un signalement. |
+
+Pour examiner les changements locaux, lance `git diff --cached` pour les changements ajoutés à l’index (`staged`), `git diff` pour les modifications pas encore ajoutées (`unstaged`, ou `modified` dans `j departure`), et `git ls-files --others --exclude-standard` pour les fichiers non suivis (`untracked`).
 
 ### Les lignes qui demandent une action
 
