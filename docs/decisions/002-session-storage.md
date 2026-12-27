@@ -34,6 +34,8 @@ The dashboard scans the current worktree only. It displays the latest saved coun
 
 Jalonne keeps the existing state directory, session and index signatures, checklist header and command name across the display name change. Switching between 0.2.0 and 0.3.0 therefore needs no migration. Human-readable banners identify the build. Automation should consume the documented JSON fields.
 
+Read the requested locale before setting the internal UTF-8 character locale. Only the dashboard decoration follows its codeset. This avoids drawing Unicode rules or bars on legacy terminals, while still decoding UTF-8 path names and preserving JSON. An unset or unsupported locale uses ASCII decoration.
+
 ## Named selection and note updates
 
 Use exact component suffixes over the at most 32 saved roots. Session numbers change when users pause another project. Only a unique saved name or path may trigger inspection. A missing worktree still counts when detecting ties. There is no new identifier, fuzzy fallback, filesystem search or change to the on-disk format.

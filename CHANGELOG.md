@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
+
 - Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
 - Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
 - `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).

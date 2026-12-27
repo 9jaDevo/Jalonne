@@ -281,15 +281,16 @@ def exercise(narrow):
         os.close(master)
 
 
-def multiline_note():
+def multiline_note(utf8_locale=None):
     """Line breaks stay readable and contained in both interactive note views."""
     global master
     run(home / "alpha", binary, "pause", "private-one\033\nWarning  two")
     master, slave = pty.openpty()
     original = settings(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 14, 38, 0, 0))
+    locale_env = {**env, "LC_ALL": utf8_locale} if utf8_locale else env
     try:
-        with sp.Popen([binary, "-i"], cwd=home, env=env, stdin=slave, stdout=slave,
+        with sp.Popen([binary, "-i"], cwd=home, env=locale_env, stdin=slave, stdout=slave,
                       stderr=slave) as proc:
             try:
                 read_frame()
@@ -299,7 +300,8 @@ def multiline_note():
                 read_frame(b"\r")
                 read_frame(b"s")
                 preview = read_frame(b"\r", secret=b"one")
-                assert "private-one? \u21b5 Warning" in preview, preview
+                marker = "\u21b5" if utf8_locale else "|"
+                assert f"private-one? {marker} Warning" in preview, preview
                 assert not any(line.startswith("Warning") for line in preview.splitlines())
                 assert len(preview.splitlines()) < 14
                 assert all(len(line) < 38 for line in preview.splitlines()), preview
@@ -334,6 +336,11 @@ with tempfile.TemporaryDirectory(prefix="jarvis-overview-") as directory:
     exercise(narrow=False)
     assert run(home, binary, "recent", "--json") == before
     multiline_note()
+    locales = run(home, "locale", "-a").decode().splitlines()
+    utf8_locale = next((name for name in locales
+                        if name.lower().replace("-", "").endswith("utf8")), None)
+    if utf8_locale:
+        multiline_note(utf8_locale)
     for number in range(32):
         name = f"item-{number:02d}"
         run(home, "git", "init", "-q", "-b", "main", name)

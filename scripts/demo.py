@@ -78,11 +78,22 @@ def session(home, live):
                GIT_AUTHOR_NAME="Fixture", GIT_COMMITTER_NAME="Fixture",
                GIT_AUTHOR_EMAIL="demo@example.invalid", GIT_COMMITTER_EMAIL="demo@example.invalid")
     cwd = seed(home, env)
+    # Recording uses the UTF-8 presentation; the live demo uses the caller's locale.
+    del env["LC_ALL"]
     if live:
+        env.update({key: os.environ[key] for key in ("LC_ALL", "LC_CTYPE", "LANG")
+                    if key in os.environ})
         env["TERM"] = os.environ.get("TERM", "xterm")
         if "NO_COLOR" in os.environ:
             env["NO_COLOR"] = "1"
         return sp.run([J, "-i"], cwd=cwd, env=env).returncode
+    locales = sp.check_output(["locale", "-a"], env={**env, "LC_ALL": "C"},
+                              timeout=10).decode().splitlines()
+    utf8_locale = next((name for name in locales
+                        if name.lower().replace("-", "").endswith("utf8")), None)
+    if not utf8_locale:
+        raise RuntimeError("Recording needs a UTF-8 locale")
+    env.update(LANG="C", LC_CTYPE=utf8_locale)
     return capture(home, cwd, env)
 
 

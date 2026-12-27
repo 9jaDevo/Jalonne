@@ -33,7 +33,7 @@ The sweep uses a local tracking ref for the upstream comparison. Only a separate
 
 ## Record it again
 
-Use a trusted checkout, Python 3.9+, Git 2.45+ and a POSIX host with pseudo-terminal support. The following commands build the executable, record the demo and independently check the generated files.
+Use a trusted checkout, Python 3.9+, Git 2.45+ and a POSIX host with pseudo-terminal support and a UTF-8 locale. The following commands build the executable, record the demo and independently check the generated files.
 
     make
     python3 -B scripts/demo.py
