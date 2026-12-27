@@ -4,6 +4,13 @@ Build with make. Use make unit for the scripted adapter and make test for all te
 
 For a diagnostic build, run make clean followed by make CFLAGS="-O1 -g -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" LDFLAGS=tests/sanitizer_options.c test. Both additions make findings fail the suite, as described in [CI](ci.md#checks). Run make clean again before an ordinary build. Test on Debian and macOS before releasing. Avoid machine-specific assumptions about Git hash length and file names.
 
+The Makefile enables the large-file ABI (`_FILE_OFFSET_BITS=64`) for all
+builds, including those used for native packages. This is necessary on 32-bit
+Linux systems where file sizes or inode numbers can exceed 32 bits. On Linux
+and macOS, the build checks that `off_t` and `ino_t` are at least 64 bits.
+The binary history format is unchanged. When adding a separate build path,
+keep the same feature definition before any system headers.
+
 ## Work on one behavior
 
 1. Read [module ownership](architecture.md) and [command contracts](commands.md). Pick a small regression or a [first contribution](community/first-contribution.md).
