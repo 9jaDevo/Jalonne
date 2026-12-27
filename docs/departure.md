@@ -111,7 +111,7 @@ git config --add remote.origin.fetch '+refs/tags/*:refs/remotes/origin/tags/*'
 git fetch origin
 ```
 
-The alert stays ended after `git fetch --prune`. **A tag whose commit is missing from the server still warns**, until `git push origin TAG` publishes it. The comparison looks at commits, not at names: a tag that you never pushed passes if a cached branch or tag of the server contains its commit. `j receipt --tag NAME` checks one tag by name.
+The alert stays ended after `git fetch --prune`. **A tag whose commit is missing from the server still warns**, until `git push origin tag TAG` publishes it. The comparison looks at commits, not at names: a tag that you never pushed passes if a cached branch or tag of the server contains its commit. `j receipt --tag NAME` checks one tag by name.
 
 For one tag without changing the settings, ask the server for it:
 

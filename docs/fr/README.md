@@ -397,9 +397,11 @@ Quand le reçu convient, crée le tag et envoie-le.
 
 ```sh
 git tag -a rendu-final -m "Rendu final"
-git push origin rendu-final
+git push origin tag rendu-final
 j receipt --remote origin --tag rendu-final --require Makefile
 ```
+
+Si Git affiche `src refspec NOM matches more than one` parce qu’une branche et un tag portent le même nom, utilise `git push origin tag NOM` pour le tag ou `git push origin refs/heads/NOM` pour la branche.
 
 `git push origin main` envoie la branche, mais pas le tag. Il faut donc envoyer aussi le tag, par son nom. En équipe, lance aussi `j receipt` sur la branche après le dernier envoi en plus de `j receipt --tag NOM` : le reçu du tag ne compare que ton HEAD au tag et ne montre pas les commits qu’un camarade aurait poussés sur la branche entre-temps ; seul le reçu de la branche les détecte. Voici trois lignes d’un reçu réussi.
 
@@ -411,7 +413,7 @@ PASS     required_file    Makefile
 
 L’identifiant de la ligne `remote_commit` est celui du commit rendu. C’est lui qu’il faut garder pour `--expect`. Deux échecs sont fréquents.
 
-- **`ref not advertised`** sur la ligne `remote_commit` signifie que le serveur n’a pas ce tag. Vérifie son nom, puis envoie-le avec `git push origin rendu-final`.
+- **`ref not advertised`** sur la ligne `remote_commit` signifie que le serveur n’a pas ce tag. Vérifie son nom, puis envoie-le avec `git push origin tag rendu-final`.
 - **`ahead`** sur la ligne `revision` signifie que tu as fait de nouveaux commits après celui du tag. Le tag ne les suit pas.
 
 Avec `ahead`, la ligne `unpushed` est aussi en `FAIL`, même si ta branche est déjà sur le serveur. C’est normal si tu as continué à travailler après le rendu. S’il manque une correction dans le tag, applique les règles de nouveau rendu des consignes.
