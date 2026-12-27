@@ -18,6 +18,8 @@ make test
 ./j -i
 ```
 
+Les paquets Git fournis par défaut avec Ubuntu 22.04, Ubuntu 24.04 et Debian 12 sont antérieurs à la version 2.45. Si `git --version` affiche une version trop ancienne, suis les [indications pour Ubuntu et Debian](../distribution.md#git-on-ubuntu-lts-and-debian-stable) avant de continuer. Sous WSL, vérifie la version dans ta distribution Linux. Sur une machine de l’école, demande une version plus récente à l’administrateur.
+
 Dans la vue interactive, utilise les flèches ou **j** et **k** pour te déplacer. **Entrée** ouvre une session, **Échap** revient à la liste, **r** actualise et **q** quitte. **d** vérifie le dépôt du répertoire courant, même si tu as sélectionné un autre projet. Sur une connexion SSH ou dans un petit terminal, essaie `./j --plain`.
 
 ## Un push réussi, un Makefile absent du rendu
