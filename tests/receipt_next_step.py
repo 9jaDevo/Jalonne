@@ -580,6 +580,19 @@ with tempfile.TemporaryDirectory(prefix="jalonne-next-step-") as directory:
     for action in ("exit 128", "kill -9 $$", "exit 0", "printf 'fetch.prunetags false'; exit 0"):
         with broken("*prunetags*", action):
             assert "--prune" not in unadvertised(alice), action
+    # Pruning must not delete the only copy of commits that were fetched and never merged.
+    git(alice, "switch", "--detach", "dev")
+    add(alice, "unmerged.c")
+    git(alice, "update-ref", "refs/remotes/origin/dev", "HEAD")
+    git(alice, "switch", "dev")
+    assert unadvertised(alice) == renamed.replace("run git fetch --prune REMOTE, ", "")
+    git(alice, "branch", "keep", "refs/remotes/origin/dev")  # Now it is safe.
+    assert unadvertised(alice) == renamed
+    for action in ("exit 128", "echo warning: fixture >&2; exit 0"):
+        with broken("*rev-list*--branches*", action):
+            assert "--prune" not in unadvertised(alice), action
+    git(alice, "branch", "-D", "keep")
+    git(alice, "update-ref", "-d", "refs/remotes/origin/dev")
     # Another branch in HEAD says nothing about the missing one.
     git(alice, "switch", "main")
     assert unadvertised(alice, "--branch", "dev") == gone_there

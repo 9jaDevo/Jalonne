@@ -864,6 +864,22 @@ static bool prunes_cache_only(struct output *o, const struct remotes *b, const c
     return i == b->spec_count;
 }
 
+/* Whether deleting the cached copy of a branch loses no commit: HEAD, a local branch or
+ * a tag has them all. Other cached branches do not count, as they can be gone too. A
+ * failed query counts as a loss. head is the commit of HEAD, or NULL. */
+static bool copy_is_kept(struct output *o, const char *remote, const char *ref, const char *head)
+{
+    char cached[2 * WIDTH + 16];
+    snprintf(cached, sizeof cached, "refs/remotes/%s/%s", remote, ref + 11);
+    int rc = GIT(o, "show-ref", "--exists", cached);
+    if (rc)
+        return rc == 2; /* No such ref. */
+    rc = head ? GIT(o, "rev-list", "--max-count=1", cached, "--not", (char *)head,
+                    "--branches", "--tags", "--") :
+                GIT(o, "rev-list", "--max-count=1", cached, "--not", "--branches", "--tags", "--");
+    return !rc && !o->warned && !o->len;
+}
+
 /* Before the first push of a tag, its commit can still be chosen freely. head is the
  * commit of HEAD, or NULL. NULL if the tag is there or its commit cannot be read. */
 static const char *off_head(struct output *o, const char *ref, const char *head)
@@ -1045,7 +1061,8 @@ static void unadvertised(struct report *r, struct output *o, const char *remote,
                  (!strcmp(branch, ref) || (setting(o, (char *)branch + 11, "merge", merge) &&
                                            !strcmp(merge, ref))) &&
                  on_other_branch(o, &remotes, remote, ref, head);
-    bool prune = before && !mirror && prunes_cache_only(o, &remotes, remote);
+    bool prune = before && !mirror && prunes_cache_only(o, &remotes, remote) &&
+                 copy_is_kept(o, remote, ref, head);
     remotes_free(&remotes);
     r->hint = !read ? mirror_unread :
               mirror && tag ? MIRRORS "check the tag name, then " MIRROR_OFF "TAG" :
