@@ -128,6 +128,7 @@ TEST_SCRIPTS = \
 	tests/state_umask.py \
 	tests/state_links.py \
 	tests/doctor.py \
+	tests/doctor_index.py \
 	tests/shell.py \
 	tests/saved_commit.py \
 	tests/saved_path.py \
@@ -147,6 +148,7 @@ TEST_TARGETS = $(TEST_SCRIPTS:tests/%.py=test-%)
 TEST_BINARIES = ./j
 test-state_faults: TEST_BINARIES = ./j-state-faults
 test-state_links: TEST_BINARIES = ./j ./j-link-owners
+test-doctor_index: TEST_BINARIES = ./j ./j-state-faults
 
 .PHONY: $(TEST_TARGETS)
 test: j j-state-faults j-link-owners unit demo-receipt $(TEST_TARGETS)
