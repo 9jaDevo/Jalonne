@@ -2643,7 +2643,7 @@ void departure_inspect(struct report *r, const char *project, struct session *se
     if (seen)
         *seen->root = 0;
     check(r, "live_remote", SKIPPED, "offline, cached refs may be stale");
-    check(r, "scope", SKIPPED, "ignored files and submodules excluded");
+    check(r, "scope", SKIPPED, "ignored files, submodule contents and reflogs excluded");
     struct output *o = malloc(sizeof *o);
     if (!o)
         check(r, "runtime", UNKNOWN, "out of memory");

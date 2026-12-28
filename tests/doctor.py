@@ -57,7 +57,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-doctor-") as home:
     run("git", "init", broken)
     nested.mkdir()
     alias.symlink_to(broken)
-    unopened = ["git", "worktree", "state", "history"]
+    unopened = ["git", "worktree", "state", "history", "project_index"]
     config, head = broken / ".git" / "config", broken / ".git" / "HEAD"
     for path, content in ((config, b"[private-marker"), (head, b"private-marker\n"),
                           (config, b"[core]\nrepositoryformatversion = 99\n"),
@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-doctor-") as home:
     def row(where, code, status, setting=None):
         global cwd
         cwd = where
-        order = ["git", "worktree", "state", "history"]
+        order = ["git", "worktree", "state", "history", "project_index"]
         if "GIT_DIR" in env:
             order.insert(2, "environment")
             code = code or 1
@@ -220,7 +220,8 @@ with tempfile.TemporaryDirectory(prefix="jarvis-doctor-") as home:
     del env["GIT_DIR"]
     env["GIT_WORK_TREE"] = str(source)
     cwd = superproject
-    check(1, order=["git", "worktree", "environment", "state", "history"], worktree="SKIPPED")
+    check(1, order=["git", "worktree", "environment", "state", "history", "project_index"],
+          worktree="SKIPPED")
     del env["GIT_WORK_TREE"]
     cwd = root
 
@@ -320,9 +321,10 @@ with tempfile.TemporaryDirectory(prefix="jarvis-doctor-") as home:
     shim.chmod(0o700)
     original_path = env["PATH"]
     env["PATH"] = str(shim_dir) + os.pathsep + original_path
-    short = ["git", "state", "history"]
-    worktree_short = ["git", "worktree", "state", "history"]
-    full = ["git", "worktree", "metadata", "filters", "remotes", "upstream", "state", "history"]
+    short = ["git", "state", "history", "project_index"]
+    worktree_short = ["git", "worktree", "state", "history", "project_index"]
+    full = ["git", "worktree", "metadata", "filters", "remotes", "upstream", "state", "history",
+            "project_index"]
     for target, order in (("version", short), ("worktree", worktree_short),
                           ("selected", worktree_short), ("upstream", full)):
         env["DOCTOR_TARGET"] = target

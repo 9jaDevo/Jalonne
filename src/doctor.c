@@ -2,6 +2,7 @@
 #include "codes.h"
 #include "alternates.h"
 #include "git.h"
+#include "projects.h"
 #include "receipt.h"
 #include "report.h"
 #include "snapshot.h"
@@ -137,6 +138,7 @@ static void state_checks(struct report *r, int inside)
         else
             check(r, "state", FAIL, "verify owner, 0700 mode and path symlinks, or set XDG_STATE_HOME to a physical path");
         check(r, "history", SKIPPED, "no readable state directory");
+        check(r, "project_index", SKIPPED, "no readable state directory");
         return;
     }
     bool writable = !state_writable();
@@ -178,6 +180,29 @@ static void state_checks(struct report *r, int inside)
     else
         check(r, "history", SKIPPED, "no saved sessions");
     free(h);
+    switch (projects_check_index()) {
+    case PROJECT_INDEX_VALID:
+        check(r, "project_index", PASS, "project index readable");
+        break;
+    case PROJECT_INDEX_ABSENT:
+        check(r, "project_index", SKIPPED, "no project index");
+        break;
+    case PROJECT_INDEX_DAMAGED:
+        check(r, "project_index", FAIL,
+              "damaged or incompatible. Run j scan --clear, then scan again");
+        break;
+    case PROJECT_INDEX_UNSAFE:
+        check(r, "project_index", FAIL,
+              "check projects.v1 is a regular file you own, mode 0600, one link. "
+              "It is in " STATE_PLACE);
+        break;
+    case PROJECT_INDEX_NOMEM:
+        check(r, "project_index", UNKNOWN, "insufficient memory");
+        break;
+    case PROJECT_INDEX_UNREADABLE:
+        check(r, "project_index", UNKNOWN, "cannot read projects.v1 in " STATE_PLACE);
+        break;
+    }
 }
 
 /* Return 1 when HEAD names a branch without a ref, 0 when it does not and -1

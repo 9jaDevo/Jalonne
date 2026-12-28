@@ -862,6 +862,7 @@ int workspace(int argc, char **argv)
     bool forget = !strcmp(argv[0], "forget"), json = false, path = false;
     bool from_stdin = false, keep_note = false, changes = false;
     const char *arg = NULL, *project = NULL;
+    bool quote_hint = false;
     if (argc == 2 && !strcmp(argv[1], "--help")) {
         puts("j pause [NOTE | --stdin | --keep-note] [--json]   Save context and up to 1024 note bytes\n"
              "  j pause -- \"-note\"   Save a note that starts with a dash\n"
@@ -895,8 +896,11 @@ int workspace(int argc, char **argv)
         else if (!arg && (pause || resume || forget) &&
                  (argv[i][0] != '-' || (forget && !strcmp(argv[i], "--all"))))
             arg = argv[i];
-        else
+        else {
+            /* A second word or an option before a word, as in -m "note". */
+            quote_hint = pause && (argv[i][0] != '-' ? arg != NULL : i + 1 < argc);
             goto usage;
+        }
     }
     if (pause) {
         if (arg && strlen(arg) > NOTE_LIMIT) {
@@ -1005,5 +1009,7 @@ usage:
     fprintf(stderr, "Invalid arguments. See j %s --help.\n", argv[0]);
     if (pause && argc == 2 && argv[1][0] == '-')
         fputs("For a note starting with a dash, use j pause -- \"-note\".\n", stderr);
+    else if (quote_hint)
+        fputs("Put the note in quotes, for example j pause \"next step\".\n", stderr);
     return 64;
 }

@@ -708,6 +708,19 @@ static size_t find_project(const struct history *h, const char *query, bool eith
  * the other spelling of an accent only when no entry has the same bytes. */
 size_t history_project(const struct history *h, const char *query)
 {
+    /* A completed directory name may end in slashes. Allow room for either
+     * supported spelling of an accent, which can use more bytes than the root. */
+    char trimmed[2 * sizeof h->items[0].root];
+    size_t length = strlen(query), end = length;
+    while (end > 0 && query[end - 1] == '/')
+        end--;
+    if (end && end != length) {
+        if (end >= sizeof trimmed)
+            return 0;
+        memcpy(trimmed, query, end);
+        trimmed[end] = 0;
+        query = trimmed;
+    }
     size_t number = find_project(h, query, false);
     if (!number)
         number = find_project(h, query, true);

@@ -397,6 +397,29 @@ static int load(struct catalog *c, bool clear)
     return close(dir) ? stop(c, INDEX_IO) : result;
 }
 
+enum project_index_state projects_check_index(void)
+{
+    struct catalog *c = calloc(1, sizeof *c);
+    if (!c)
+        return PROJECT_INDEX_NOMEM;
+    c->bytes = malloc(MAX_BYTES);
+    enum project_index_state result;
+    if (!c->bytes)
+        result = PROJECT_INDEX_NOMEM;
+    else if (load(c, false)) {
+        if (c->code && !strcmp(c->code, CODE_INDEX_DAMAGED))
+            result = PROJECT_INDEX_DAMAGED;
+        else if (c->code && !strcmp(c->code, CODE_STATE_UNSAFE))
+            result = PROJECT_INDEX_UNSAFE;
+        else
+            result = PROJECT_INDEX_UNREADABLE;
+    } else
+        result = c->root ? PROJECT_INDEX_VALID : PROJECT_INDEX_ABSENT;
+    free(c->bytes);
+    free(c);
+    return result;
+}
+
 static unsigned fold(unsigned c)
 {
     return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
