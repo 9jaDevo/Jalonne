@@ -920,14 +920,26 @@ with tempfile.TemporaryDirectory(prefix="jalonne-packaging-") as directory:
             msg = str(err)
             assert "Darwin x86_64" in msg and "Apple Silicon" in msg and "Intel Mac" in msg, msg
 
+        # An archive built on an Intel Mac, or from an older release, is still accepted.
+        try:
+            install_mod.payload(tmp / "jalonne-0.9.0-macos-x86_64.tar.gz", "bad")
+            raise AssertionError("expected digest error after name check passes")
+        except ValueError as err:
+            assert "SHA-256" in str(err), str(err)
+
         plat.machine = lambda: "arm64"
+        try:
+            install_mod.payload(tmp / "notes.tar", "0" * 64)
+            raise AssertionError("expected refusal for an unrelated .tar")
+        except ValueError as err:
+            assert "browser" not in str(err), str(err)
         try:
             install_mod.payload(tmp / "jalonne-0.9.0-macos-arm64.tar", "0" * 64)
             raise AssertionError("expected refusal for unpacked .tar")
         except ValueError as err:
             msg = str(err)
             assert "Darwin arm64" in msg and "jalonne-<version>-macos-arm64.tar.gz" in msg, msg
-            assert "browser unpacked" in msg, msg
+            assert "browser may have unpacked" in msg, msg
 
         try:
             install_mod.payload(tmp / "jalonne-0.9.0-macos-arm64.tar.gz", "bad")

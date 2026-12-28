@@ -18,8 +18,8 @@
 - Resume says when the saved path is a symbolic link, not a repository, and advises to run `j pause` in the real folder (#490).
 - Source checkouts keep LF line endings with `core.autocrlf=true`. The quickstart demo stays in its temporary directory even with `CDPATH` set (#686, #685).
 - Builds use 64-bit file offsets and inode numbers, including on 32-bit Linux, avoiding false worktree errors on filesystems with large inode numbers. Saved history formats stay unchanged ([#365](https://github.com/Fallrod2/Jalonne/issues/365)).
-
-- Departure names reflogs among the exclusions in its scope line.
+- Departure names reflogs among the exclusions in its scope line (#155).
+- The installer names the expected archive and the reported platform when it refuses a file, with advice for an unpacked `.tar` and for an x86_64 Python on a Mac (#712).
 
 ## [0.9.0](https://github.com/Fallrod2/Jalonne/releases/tag/v0.9.0) — 2026-12-25
 
