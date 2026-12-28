@@ -6,6 +6,7 @@ from pathlib import Path
 import pty
 import re
 import select
+import shutil
 import signal
 import struct
 import subprocess as sp
@@ -223,13 +224,26 @@ def exercise(narrow):
                     rows(refreshed, [("alpha", "CLEAN"), ("beta", "UNKNOWN"), expected[2]])
                     # A cached match with the same repository shows no other copy.
                     seed = run(home / "alpha", "git", "remote", "get-url", "origin").decode()
+                    head = run(home / "alpha", "git", "rev-parse", "HEAD").decode().strip()
                     run(home / "alpha", "git", "remote", "set-url", "origin", ".")
                     circular = read_frame(b"r")
                     rows(circular, [("alpha", "REVIEW")])
                     rows(circular, [("alpha", "Same repository")])
                     assert "0 behind   same repository" in circular, circular
+                    assert "IN REPO   git remote -v" in circular, circular
+                    # Ahead of a same-repository upstream must still suggest git remote -v, not receipt.
+                    run(home / "alpha", "git", "-c", "user.name=Sample",
+                        "-c", "user.email=a@example.invalid",
+                        "commit", "--allow-empty", "-m", "ahead")
+                    ahead_same = read_frame(b"r")
+                    assert "1 ahead   0 behind   same repository" in ahead_same, ahead_same
+                    assert "IN REPO   git remote -v" in ahead_same and "j receipt" not in ahead_same, ahead_same
+                    # Another folder on this machine keeps the live receipt advice.
                     run(home / "alpha", "git", "remote", "set-url", "origin", seed.strip())
-                    head = run(home / "alpha", "git", "rev-parse", "HEAD").decode().strip()
+                    ahead_local = read_frame(b"r")
+                    assert "1 ahead   0 behind   local path" in ahead_local, ahead_local
+                    assert "IN REPO   j receipt (live)" in ahead_local, ahead_local
+                    run(home / "alpha", "git", "reset", "--hard", head)
                     run(home / "alpha", "git", "update-ref", "MERGE_AUTOSTASH", head)
                     pending = read_frame(b"r")
                     rows(pending, [("alpha", "REVIEW"), ("beta", "UNKNOWN"), expected[2]])
@@ -268,15 +282,16 @@ def exercise(narrow):
         os.close(master)
 
 
-def multiline_note():
+def multiline_note(utf8_locale=None):
     """Line breaks stay readable and contained in both interactive note views."""
     global master
     run(home / "alpha", binary, "pause", "private-one\033\nWarning  two")
     master, slave = pty.openpty()
     original = settings(slave)
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 14, 38, 0, 0))
+    locale_env = {**env, "LC_ALL": utf8_locale} if utf8_locale else env
     try:
-        with sp.Popen([binary, "-i"], cwd=home, env=env, stdin=slave, stdout=slave,
+        with sp.Popen([binary, "-i"], cwd=home, env=locale_env, stdin=slave, stdout=slave,
                       stderr=slave) as proc:
             try:
                 read_frame()
@@ -286,7 +301,8 @@ def multiline_note():
                 read_frame(b"\r")
                 read_frame(b"s")
                 preview = read_frame(b"\r", secret=b"one")
-                assert "private-one? \u21b5 Warning" in preview, preview
+                marker = "\u21b5" if utf8_locale else "|"
+                assert f"private-one? {marker} Warning" in preview, preview
                 assert not any(line.startswith("Warning") for line in preview.splitlines())
                 assert len(preview.splitlines()) < 14
                 assert all(len(line) < 38 for line in preview.splitlines()), preview
@@ -321,6 +337,14 @@ with tempfile.TemporaryDirectory(prefix="jarvis-overview-") as directory:
     exercise(narrow=False)
     assert run(home, binary, "recent", "--json") == before
     multiline_note()
+    # musl provides C.UTF-8 even on minimal images without the locale utility.
+    locales = ["C.UTF-8"]
+    if shutil.which("locale", path=env["PATH"]):
+        locales = run(home, "locale", "-a").decode().splitlines()
+    utf8_locale = next((name for name in locales
+                        if name.lower().replace("-", "").endswith("utf8")), None)
+    if utf8_locale:
+        multiline_note(utf8_locale)
     for number in range(32):
         name = f"item-{number:02d}"
         run(home, "git", "init", "-q", "-b", "main", name)

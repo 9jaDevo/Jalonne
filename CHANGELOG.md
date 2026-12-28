@@ -50,6 +50,18 @@
 - Departure and sweep no longer pass a branch, tag or detached HEAD on a cached remote branch that `git filter-branch -- --all` rewrote in this clone. Exit 0 becomes 2. Receipt no longer takes that branch as proof that the server had the commits, nor advises a merge or a new clone that would bring back what you removed. The alert stays after `refs/original` is deleted, until a fetch or push records a new value. The dashboard shows no counts for such a branch ([#729](https://github.com/Fallrod2/Jalonne/issues/729)).
 - Departure checks for rewritten cached branches inside submodules. After `fast-import` updates a cached branch of a configured remote, departure and sweep can return UNKNOWN (exit 2) instead of success, and the dashboard omits counts. A remote helper can also cause this alert ([#733](https://github.com/Fallrod2/Jalonne/issues/733)).
 - Receipt also recognizes a `git filter-branch` rewrite after an amend, on a branch that was behind and with any `grep.patternType` ([#729](https://github.com/Fallrod2/Jalonne/issues/729)).
+- `j resume N` and `j forget N` now return 1 for missing positive positions above 32. Zero and malformed positions still return 64 (#152).
+- The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
+- A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
+- Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
+- `j` shows the offline dashboard safely when launched with an empty argument vector (#163).
+- Receipt suggests checking access to an unreadable local remote (#492). Resume and sweep explain how deleting a branch after a squash merge can leave the saved commit unreferenced (#507).
+- Spec validation explains why an `executable` rule already covers `require` for the same path (#495).
+- `j sweep --alerts` hides clean rows but keeps the session numbers, exit status and offline checks (#6).
+- `j resume --changes` reports `no_commit` on a new branch with no commits. The interactive dashboard explains how to recover a missing saved project (#538, #690).
+- Receipt points to the remote settings when the remote leads back to this repository. It explains a missing Git installation and reports an ignored system SSH command when `GIT_SSH` is set (#568, #632, #614).
+- Resume says when the saved path is a symbolic link, not a repository, and advises to run `j pause` in the real folder (#490).
+- Builds use 64-bit file offsets and inode numbers, including on 32-bit Linux, avoiding false worktree errors on filesystems with large inode numbers. Saved history formats stay unchanged ([#365](https://github.com/Fallrod2/Jalonne/issues/365)).
 
 ## [0.9.0](https://github.com/Fallrod2/Jalonne/releases/tag/v0.9.0) — 2026-12-25
 
@@ -87,6 +99,7 @@ Schema 1 stays, and members are only added. A script that compares whole check o
 
 ### Fixed
 
+- Saved-history commands name a disk or network filesystem I/O error and advise checking it before retrying, instead of suggesting a permissions or format problem. Exit codes and JSON error codes stay the same ([#528](https://github.com/Fallrod2/Jalonne/issues/528)).
 - After `ref not advertised`, `j receipt` no longer suggests a push that cannot help when `--branch` names a local tag, `--tag` names a local branch, or the local tag has different letter case ([#621](https://github.com/Fallrod2/Jalonne/issues/621)).
 - Departure, receipt and sweep ignore a `.DS_Store` file left by Finder in a submodule folder without a repository. They return their usual result instead of exit 2 when it is the only file there, and pause, resume and the dashboard no longer warn ([#624](https://github.com/Fallrod2/Jalonne/issues/624)).
 - Pause, resume, departure, sweep and the dashboard say that Git cannot start and name `j doctor` when `git version` itself fails, for example without the macOS command line tools or with a broken user configuration. Exit codes and JSON codes do not change ([#625](https://github.com/Fallrod2/Jalonne/issues/625)).
@@ -315,11 +328,16 @@ These exit codes changed:
 | Receipt, departure or sweep with a submodule url that leads to a local path | 0 | 1 |
 | `j dashboard` with a damaged `.git`, plain or `--json` | 0 | 2 |
 | `j doctor` in a shallow clone, or with a refused Git variable | 0 | 1 |
-| `j spec validate` with a quoted name, a trailing comment or an invisible character in `forbid` | 0 | 64 |
+| `j doctor` in a clone whose branch has an upstream and a second remote is configured | 1 | 0 |
+| `j doctor` when `.git/HEAD` contains an invalid value | 0 | 2 |
+| `j departure` with a branch without an upstream on a commit already on a cached remote branch | 2 | 0 |
+| `j forget --all` when `sessions.v1` is damaged | 2 | 0 |
+| `j spec validate`, `j spec check` and `j receipt --spec` with a quoted name, a trailing comment or an invisible character in `forbid` | 0 | 64 |
+| `j spec check` with `forbid` naming a path inside a committed submodule | 0 | 2 |
 | `j spec check` started inside a bare repository, without `GIT_DIR` | 0 | 2 |
 | `-h` after a command | 64 | 0 |
 
-More evidence is checked, so other commands can also move from 0 to 1 (a new warning) or 2 (UNKNOWN). In particular:
+Other exit codes also changed, in either direction, where commands check more evidence or validate settings more strictly. In particular:
 
 - `j pause` saves nothing and returns 2 when inherited Git variables point at another repository, or after 10 seconds of waiting for another writer.
 - Git and SSH are found through absolute PATH entries only.

@@ -16,6 +16,20 @@ static bool current_head(struct output *o, int dirfd, const char *root, char hea
            resolve_commit_at_fd(o, dirfd, NULL, head);
 }
 
+/* True only when HEAD names a branch with no ref yet. */
+static bool unborn_head(struct output *o, int dirfd)
+{
+    char ref[4096];
+    if (GIT_AT(o, dirfd, "symbolic-ref", "--quiet", "HEAD") || o->warned)
+        return false;
+    if (o->len < 2 || o->len > sizeof ref || o->data[o->len - 1] != '\n' ||
+        memchr(o->data, '\n', o->len - 1) || memchr(o->data, 0, o->len))
+        return false;
+    memcpy(ref, o->data, o->len - 1);
+    ref[o->len - 1] = '\0';
+    return GIT_AT(o, dirfd, "show-ref", "--exists", ref) == 2;
+}
+
 /* Look for one ID in a list of them. */
 struct commit_search {
     const char *id;
@@ -143,7 +157,7 @@ bool saved_commit_text(enum saved_commit commit, const char **fact, const char *
     switch (commit) {
     case SAVED_COMMIT_UNREFERENCED:
         *fact = "No branch or tag in this checkout contains the saved commit.";
-        *advice = "An amend or a rebase also causes this. Review it before you record a new pause.";
+        *advice = "An amend, a rebase or a squash merge followed by deleting the branch also causes this. Review it before you record a new pause.";
         return true;
     case SAVED_COMMIT_MISSING:
         *fact = COMMIT_MISSING;
@@ -265,10 +279,18 @@ static const char *compare(struct output *o, const struct session *s,
     char *from = paths->from, *to = paths->to, after[65];
     if (!*s->head)
         return fail(paths, CODE_NO_COMMIT, "No commit was saved at pause.");
-    if (!current_head(o, worktree->fd, s->root, to)) {
+    bool selected = saved_root_selected(o, worktree->fd, s->root);
+    if (!selected || !resolve_commit_at_fd(o, worktree->fd, NULL, to)) {
         const char *cause = fail_git(paths, o, CODE_WORKTREE_UNAVAILABLE, NULL);
         if (!cause)
             cause = git_start_problem(o);
+        if (!cause && selected) {
+            if (unborn_head(o, worktree->fd))
+                return fail(paths, CODE_NO_COMMIT, "The current branch has no commit yet.");
+            cause = fail_git(paths, o, CODE_WORKTREE_UNAVAILABLE, NULL);
+            if (!cause)
+                cause = git_start_problem(o);
+        }
         return cause ? cause : "Saved worktree or current commit unavailable.";
     }
     if (!resolve_commit_at_fd(o, worktree->fd, s->head, from)) {

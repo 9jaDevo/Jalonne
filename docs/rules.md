@@ -89,7 +89,7 @@ Invalid input, duplicate operands and a required path matching a forbidden opera
 
 ## Finding a mistake
 
-A message such as `Invalid spec at line 7: duplicate path, see line 4.` gives the refused line, then the earlier one. Count blank lines and comments when locating them. LF and CRLF each end one line. `conflicting rules, see line 4` means that both rules cannot pass together: line 4 can also name a parent directory. The parser stops at the first error.
+A message such as `Invalid spec at line 7: duplicate path, see line 4.` gives the refused line, then the earlier one. Count blank lines and comments when locating them. LF and CRLF each end one line. `executable already includes require; keep only executable, see line 4` means both `require` and `executable` name the same file, so remove the `require` line. `conflicting rules, see line 4` means that both rules cannot pass together: line 4 can also name a parent directory. The parser stops at the first error.
 
 A refused path or pattern has one of these reasons. The message never repeats your text.
 
@@ -155,6 +155,8 @@ A failed `forbid` rule names no file. Its hint says how to list them:
 - In `j spec check`: `add --show-paths to list the matching names`. The hint is absent when you use that option.
 - In `j receipt --spec`: `run j spec check FILE --show-paths to list the matching names; add --commit with the remote_commit ID if it is not HEAD`. Replace `FILE` with your checklist and copy the full ID from the `remote_commit` row. Without `--commit`, the command reads your last local commit, which can differ from the one on the server.
 
+Adding a matching path to `.gitignore` does not clear a failed `forbid` rule once the file is already committed, because Git keeps tracking committed files. Remove it from the index with `git rm --cached -- PATH` (or `git rm -r --cached -- DIR` for a directory), commit, push and run `j receipt --spec ~/handin.rules` again with the same rules file. The file stays in your working directory and remains in earlier commits of the history.
+
 A passing `executable` rule can have a hint about the [first line of a script](#scripts-with-windows-line-ends).
 
 A hint never changes a result. It never names another file. No hint means that no reason was certain. `j receipt` gives the same hints for its rules and for `--require`.
@@ -164,6 +166,19 @@ Results follow checklist order and show physical line numbers. All `allow` rules
 Submodule contents are not inspected. When the commit contains a submodule, the report ends with `SKIPPED submodules not inspected` and the exit code is unchanged. Inside a submodule directory the command checks that submodule's repository, so run it from the project you intend to submit. A bare repository must be [named with `GIT_DIR`](privacy.md).
 
 If the commit cannot be resolved, its row says whether Git 2.45 or newer is required, no Git repository was found, or the commit is unavailable (for example before the first commit). See [local schema 1](specifications/local-check.md).
+
+### Run a checklist from a Git hook
+
+A `pre-commit` hook runs before the new commit exists. Since `j spec check` reads HEAD, the result applies to the previous commit. Use `post-commit` for feedback after committing or `pre-push` to block a push when the check fails.
+
+For example, in a disposable repository with `j` on PATH and a reviewed checklist at `$HOME/handin.rules`, save this as the executable file `.git/hooks/pre-push`:
+
+```sh
+#!/bin/sh
+exec j spec check "$HOME/handin.rules"
+```
+
+This hook checks HEAD. If you run `git push origin other-branch` while on a different branch, HEAD and the commit being pushed can differ. To verify another local branch, pass its full commit ID with `--commit`. After pushing that branch, run `j receipt --remote origin --branch other-branch --spec "$HOME/handin.rules"` to check the advertised commit against the same rules.
 
 ### Scripts with Windows line ends
 
@@ -181,6 +196,8 @@ The rule stays `PASS`, because your instructions decide whether this matters. To
     git commit -m "Use LF line ends in run.sh"
 
 `tr` removes every carriage return, so review `git diff --cached` before you commit. Using `cat` keeps the executable bit. If Git converts line ends in your clone, the file on disk can differ from the committed one: check the commit again with `j spec check`. To keep LF in every clone, add the line `*.sh text eol=lf` to `.gitattributes`.
+
+The rule also covers other `.sh` files. A script committed with CRLF can then stay modified even in a fresh clone. Save unrelated edits first. From the repository root, stage `.gitattributes` and run `git add --renormalize .`. This reapplies the rules to all tracked files and can stage other edits too. Review `git diff --cached` and commit only the rule and the intended conversions.
 
 A UTF-8 byte order mark, which some Windows editors add at the start of a file, also hides `#!` from the system. When the committed file starts with that mark followed by `#!`, the hint is:
 
@@ -221,6 +238,7 @@ For "hand in only these files", use [`allow`](#hand-in-only-these-files). Some o
 | No file above a size | Nothing | Sizes |
 | No compiled program | `forbid` a known name, not `solver2` or another new one. `allow` refuses every unlisted name, but a program named `main.c` passes. | Files that are not text |
 | One login per line in `AUTHORS` | `require AUTHORS`, even if it is empty | Text of a file |
+| Names that Windows accepts | `forbid *.Identifier` for one kind of leftover file. No rule checks names for Windows in general. | [Windows-incompatible names](#windows-incompatible-names) |
 | A tag named after a pattern | Nothing. `j receipt --tag` takes one exact name. | Tags |
 
 Run the commands from the root of your trusted checkout. They only read the last local commit (HEAD). To examine another one, replace `HEAD` with its full ID, for example the one in the `remote_commit` row of a receipt.
@@ -237,7 +255,7 @@ Run the commands from the root of your trusted checkout. They only read the last
 
     git -c core.quotePath=false ls-tree -r -l --full-tree HEAD
 
-**Files that are not text.** This compares the commit with an empty tree. A line that starts with two `-` instead of two numbers is a file that Git does not treat as text, such as a compiled program, an image or a PDF. A script is text, and `.gitattributes` can change the answer for a file.
+**Files that are not text.** This compares the commit with an empty tree. A line that starts with two `-` instead of two numbers is a file that Git does not treat as text, such as a compiled program, an image or a PDF. A script is text, and `.gitattributes` can change the answer for a file. Git can also miss a program, so inspect unfamiliar files without running them.
 
     git -c core.quotePath=false diff --numstat --no-ext-diff --no-textconv "$(git hash-object -t tree /dev/null)" HEAD
 
@@ -258,6 +276,39 @@ A checklist holds at most 64 rules. One more gives the error `more than 64 rules
     j spec check "$HOME/handin-2.rules"
 
 `j receipt` takes one `--spec`, so run it once per file too. If you use `allow`, read [how to split such a checklist](#hand-in-only-these-files).
+
+### Windows-incompatible names
+
+Copying a file with a Windows `Zone.Identifier` stream into the Linux filesystem in WSL can leave a separate file, such as `src/main.c:Zone.Identifier`. This occurred with PowerShell `Copy-Item` to the WSL filesystem. WSL's `cp` did not create the sidecar in the same test. If a sidecar is committed, Git for Windows can reject the checkout because of the colon in the tracked name.
+
+Put `forbid *.Identifier` in your checklist to catch this suffix at any depth. It also matches other tracked names ending in `.Identifier`. The pattern `forbid *:Zone.Identifier` is invalid because suffix patterns must start with `*.`.
+
+To spot common incompatible names in the latest commit, run this from the repository root in a shell such as Bash in WSL. It examines each path component, including folder names, and prints suspect paths with special characters escaped. It only reads the commit tree.
+
+```sh
+python3 -I - <<'PY'
+import subprocess
+
+paths = subprocess.check_output(
+    ["git", "ls-tree", "-rz", "--name-only", "--full-tree", "HEAD"]
+)
+devices = {"CON", "PRN", "AUX", "NUL"}
+devices.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+for entry in paths.split(b"\0"):
+    if not entry:
+        continue
+    path = entry.decode("utf-8", "surrogateescape")
+    if any(
+        part.endswith((" ", "."))
+        or part.split(".", 1)[0].rstrip(" ").upper() in devices
+        or any(ord(char) < 32 or char in '<>:"\\|?*' for char in part)
+        for part in path.split("/")
+    ):
+        print(ascii(path))
+PY
+```
+
+The check covers reserved characters and device names, plus trailing spaces and dots. For other Windows constraints, including path lengths, see [Microsoft's file naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 
 ## See why a rule failed
 

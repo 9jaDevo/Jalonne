@@ -23,9 +23,9 @@ void rule(const struct screen *v);
 /* End an interactive frame with the hidden cursor on this cell, from 1. Braille
  * displays, speech tools and magnifiers can follow it. */
 void place_cursor(int row, int column);
-/* Return the bytes of one printable character and its marks, with their width.
- * An unsafe or unattached character is one byte sequence to show as '?'. */
-size_t glyph(const char *p, int *cells, bool *unsafe);
+/* Return the bytes of one character and its marks, with their displayed width.
+ * A non-NULL replacement is the ASCII spelling to show instead. */
+size_t glyph(const char *p, int *cells, const char **replacement);
 /* Clip to width in a terminal. A file or a pipe gets the whole text. */
 void field(const char *p, int width, bool pad);
 void tail_field(const char *p, int width);

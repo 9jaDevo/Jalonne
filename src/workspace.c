@@ -13,6 +13,26 @@
 #include <wchar.h>
 #include <wctype.h>
 
+const char *directional_mark_escape(wchar_t wc)
+{
+    switch (wc) {
+    case 0x061c:
+        return "\\u061c";
+    case 0x200e:
+        return "\\u200e";
+    case 0x200f:
+        return "\\u200f";
+    default:
+        return NULL;
+    }
+}
+
+static bool bidi_control(wchar_t wc)
+{
+    return directional_mark_escape(wc) || (wc >= 0x202a && wc <= 0x202e) ||
+           (wc >= 0x2066 && wc <= 0x2069);
+}
+
 /* Preserve printable UTF-8 while keeping terminal controls out of reports. */
 void write_text(FILE *out, const char *text, bool json)
 {
@@ -28,8 +48,7 @@ void write_text(FILE *out, const char *text, bool json)
             fprintf(out, json ? "\\u%04x" : "\\x%02x", (unsigned)(unsigned char)*p++);
             continue;
         }
-        if (!iswprint(wc) || (wc >= 0x202a && wc <= 0x202e) ||
-            (wc >= 0x2066 && wc <= 0x2069)) {
+        if (!iswprint(wc) || bidi_control(wc)) {
             unsigned value = (unsigned)wc;
             if (json && value > 0xffff) {
                 value -= 0x10000;
@@ -61,9 +80,7 @@ bool printable_path(const char *path)
     for (const char *p = path; *p;) {
         wchar_t wc;
         size_t n = mbrtowc(&wc, p, MB_CUR_MAX, &state);
-        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) ||
-            wc == 0x061c || wc == 0x200e || wc == 0x200f ||
-            (wc >= 0x202a && wc <= 0x202e) || (wc >= 0x2066 && wc <= 0x2069))
+        if (n == (size_t)-1 || n == (size_t)-2 || !iswprint(wc) || bidi_control(wc))
             return false;
         p += n;
     }
@@ -449,39 +466,44 @@ static bool renamed_by_case(const char *root)
 }
 
 /* Say what is at the saved path now. Only a completed lookup proves absence. */
-static void path_advice(const struct session *s, size_t number, enum saved_worktree_state state,
-                        bool suggest_doctor)
+void write_path_advice(FILE *out, const struct session *s, size_t number,
+                       enum saved_worktree_state state, bool suggest_doctor, bool wrap)
 {
     struct stat st;
     if (!lstat(s->root, &st)) {
         if (state == SAVED_WORKTREE_ERROR) {
             if (access(s->root, R_OK | X_OK)) /* Otherwise Git failed, which says nothing about .git. */
-                puts("         The path exists, but its folder cannot be opened.\n"
-                     "Next     Check your access to that folder. This saved entry is kept.");
+                fputs("         The path exists, but its folder cannot be opened.\n"
+                      "Next     Check your access to that folder. This saved entry is kept.\n", out);
             else if (suggest_doctor) /* Not named by the warning. */
-                puts("Next     Run j doctor in that folder. This saved entry is kept.");
+                fputs("Next     Run j doctor in that folder. This saved entry is kept.\n", out);
             return;
         }
-        if (renamed_by_case(s->root)) {
-            puts("         The folder was renamed: only the letter case of its path changed.");
-            printf("Next     Run j pause in that folder%s, then forget the old entry.\n"
-                   "         This saved entry is kept.\n", *s->note ? " with the note" : "");
-            return;
-        }
-        puts("         The path exists, but cannot be opened as the saved repository.\n"
-             "Next     Check its .git before you change anything there. This saved entry is kept.");
+        if (S_ISLNK(st.st_mode)) /* Jalonne refuses a link by design; its target is not shown. */
+            fprintf(out, "         The saved path is a symbolic link, so it is not opened.\n"
+                    "Next     Run j pause%s in the real folder, then forget the old entry. "
+                    "This saved entry is kept.\n", *s->note ? " with the note" : "");
+        else if (renamed_by_case(s->root))
+            fprintf(out, "         The folder was renamed: only the letter case of its path changed.\n"
+                    "Next     Run j pause in that folder%s, then forget the old entry.%s"
+                    "This saved entry is kept.\n", *s->note ? " with the note" : "",
+                    wrap ? " " : "\n         ");
+        else
+            fputs("         The path exists, but cannot be opened as the saved repository.\n"
+                  "Next     Check its .git before you change anything there. This saved entry is kept.\n",
+                  out);
     } else if (errno == ENOENT || errno == ENOTDIR) {
-        printf("         Nothing exists at the saved path. %s kept.\n",
-               *s->note ? "The saved note is" : "This saved entry is");
-        printf("Next     Reconnect the disk if the project is on one. If the project moved, run\n"
-               "         j pause there%s, then forget the old entry.\n",
-               *s->note ? " with the note" : "");
+        const char *line = wrap ? " " : "\n         ";
+        fprintf(out, "         Nothing exists at the saved path. %s kept.\n",
+                *s->note ? "The saved note is" : "This saved entry is");
+        fprintf(out, "Next     Reconnect the disk if the project is on one. If the project moved, run%s"
+                "j pause there%s, then forget the old entry.\n", line, *s->note ? " with the note" : "");
         /* Last, because a missing folder can be on a disconnected disk. */
-        printf("         If you deleted the project%s run j forget %zu.\n",
-               *s->note ? " and no longer need the note,\n        " : ",", number);
+        fprintf(out, "         If you deleted the project%s%srun j forget %zu.\n",
+                *s->note ? " and no longer need the note," : ",", *s->note ? line : " ", number);
     } else
-        puts("         The saved path cannot be checked, so it may still exist.\n"
-             "Next     Check access to the folders above it. This saved entry is kept.");
+        fputs("         The saved path cannot be checked, so it may still exist.\n"
+              "Next     Check access to the folders above it. This saved entry is kept.\n", out);
 }
 
 int show_session(const struct session *s, size_t number, bool json, bool path_only)
@@ -589,7 +611,7 @@ int show_session(const struct session *s, size_t number, bool json, bool path_on
             printf("\nWarning  %s\n", *now.root && !unfinished && state == SAVED_WORKTREE_ERROR ?
                    "Current branch or commit unreadable. Try git fsck there." : cause);
             if (!*now.root && !unfinished)
-                path_advice(s, number, state, !problem);
+                write_path_advice(stdout, s, number, state, !problem, false);
         }
         if (*s->note) {
             fputs("Note     ", stdout);
@@ -846,7 +868,8 @@ int workspace(int argc, char **argv)
              "j recent [--json]        List saved projects, newest first\n"
              "j resume [N | --project NAME | --project=NAME] [--path | [--changes] [--json]]\n"
              "  --changes   List committed path changes since pause, without the note\n"
-             "j forget N | --project NAME | --project=NAME | --all   Remove saved context only");
+             "j forget N | --project NAME | --project=NAME | --all   Remove saved context only\n"
+             "  N is a positive decimal position. An absent position returns 1.");
         return 0;
     }
     for (int i = 1; i < argc; i++) {
@@ -912,9 +935,13 @@ int workspace(int argc, char **argv)
         else {
             if (!*arg || strspn(arg, "0123456789") != strlen(arg))
                 goto usage;
-            number = strtoul(arg, NULL, 10);
-            if (!number || number > SESSION_LIMIT)
+            unsigned long position = strtoul(arg, NULL, 10);
+            if (!position)
                 goto usage;
+            /* Overflow also means an absent position. Check before narrowing to size_t. */
+            if (position > SESSION_LIMIT)
+                return error_result(json, 1, CODE_NO_UNIQUE_PROJECT, no_position);
+            number = position;
         }
     }
     if (forget) {

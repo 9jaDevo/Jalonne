@@ -40,6 +40,8 @@ Run `python3 -B tests/rewritten_refs.py ./j` to rewrite cached remote branches w
 
 Run `python3 -B tests/outside_links.py ./j` to check symbolic links that leave the repository, in nested folders, sparse and partial clones, with unusual bytes, by the thousand and with damaged Git replies.
 
+`make test-process` also launches `j` with an empty argument vector in a temporary repository and checks for the dashboard and exit 0. Recent Linux kernels supply an empty program name, so a passing test there does not prove that `main` received `argc == 0`.
+
 The process suite exercises closed descriptors, inherited signal policies, interrupted subprocess groups and keyboard cancellation of stalled dashboard actions. Its Git stand-in requires disabled credential prompts. Receipt tests also verify 64 required paths in order, including duplicates, absent paths and symlinks.
 
 The signal suite uses a Git stand-in that starts a helper in its own process group. It interrupts j while the stand-in stalls and also sends an oversized reply, then checks that neither process survives. A stand-in that kills itself after a complete status, ls-remote or rev-list reply must lead to incomplete evidence. In a pseudo-terminal, SIGINT, SIGHUP, SIGQUIT, SIGTSTP, Ctrl-Z and Ctrl-backslash must end the dashboard and restore the terminal settings.

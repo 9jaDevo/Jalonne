@@ -21,6 +21,23 @@ if not __debug__:
     raise RuntimeError("Run with assertions enabled")
 
 
+def empty_argument_vector():
+    # Python's os.execv rejects an empty list. Pass just the NULL terminator to libc.
+    launcher = """
+import ctypes
+import os
+import sys
+
+libc = ctypes.CDLL(None, use_errno=True)
+libc.execv(os.fsencode(sys.argv[1]), (ctypes.c_char_p * 1)(None))
+raise OSError(ctypes.get_errno(), "execv failed")
+"""
+    result = sp.run([sys.executable, "-I", "-c", launcher, binary], cwd=project, env=env,
+                    stdin=sp.DEVNULL, capture_output=True, timeout=10)
+    # Recent Linux kernels supply an empty program name. Both paths show the dashboard.
+    assert result.returncode == 0 and b"RECENT" in result.stdout, result.returncode
+
+
 def interrupt(sig, close_pipe, command=("receipt", "--json")):
     marker.unlink(missing_ok=True)
     env["WAIT"] = "" if env.get("DIFF") else ("closed" if close_pipe else "open")
@@ -340,6 +357,7 @@ exec "$REAL_GIT" "$@"
 """)
     helper.chmod(0o700)
     env["PATH"] = str(tmp) + os.pathsep + env["PATH"]
+    empty_argument_vector()
     for closed in [(), (0,), (2,), (0, 2)]:
         def configure():
             for fd in closed:

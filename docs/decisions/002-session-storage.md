@@ -12,6 +12,10 @@ Writers poll for the lock every 10 ms and give up after 10 seconds of monotonic 
 
 A pause within the same root intentionally replaces the previous snapshot. Refuse to overwrite corrupt or unsafe state. The file is local to one user and device. An absolute path alone cannot authenticate a replacement repository.
 
+## Positions beyond the history limit
+
+Scripts can handle every absent positive position with exit 1 without knowing the storage limit. Positions above 32 previously returned 64. They now take the missing-entry path before reading history, even when the decimal value overflows `unsigned long`. Checking before conversion to `size_t` also keeps a large position from wrapping to a valid entry or the zero reserved for `forget --all`.
+
 ## Symlinks above the state directory
 
 Some systems and network homes reach `HOME` through a link, such as `/home` to `/var/home`. Refusing every link made saving impossible there. Jalonne follows a link in the `XDG_STATE_HOME` or `HOME` path only when all of these hold:
@@ -33,6 +37,8 @@ The dashboard scans the current worktree only. It displays the latest saved coun
 ## Presentation and compatibility
 
 Jalonne keeps the existing state directory, session and index signatures, checklist header and command name across the display name change. Switching between 0.2.0 and 0.3.0 therefore needs no migration. Human-readable banners identify the build. Automation should consume the documented JSON fields.
+
+Read the requested locale before setting the internal UTF-8 character locale. Only the dashboard decoration follows its codeset. This avoids drawing Unicode rules or bars on legacy terminals, while still decoding UTF-8 path names and preserving JSON. An unset or unsupported locale uses ASCII decoration.
 
 ## Named selection and note updates
 

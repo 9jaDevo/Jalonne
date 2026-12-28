@@ -5,8 +5,11 @@
 #include "store.h"
 #include <stdbool.h>
 #include <stdio.h>
+#include <wchar.h>
 
 int workspace(int argc, char **argv);
+/* Directional marks whose visible spelling is also used in compact views. */
+const char *directional_mark_escape(wchar_t wc);
 void write_string(const char *text, bool json);
 void write_text(FILE *out, const char *text, bool json);
 /* Plain text with each saved line indented under a nine-column label. */
@@ -77,7 +80,12 @@ struct saved_names {
 enum saved_worktree_state session_now(const struct session *s, struct session *now,
                                      struct output *o, struct operation *op,
                                      enum saved_commit *commit, struct saved_names *names);
-/* number is the one-based session position named in suggested commands. */
+/* Write cause and next step when a saved path is unavailable. When wrap is true,
+ * omit manual line breaks so the caller can wrap to the terminal width.
+ * number is the one-based session position named in suggested commands. */
+void write_path_advice(FILE *out, const struct session *s, size_t number,
+                       enum saved_worktree_state state, bool suggest_doctor, bool wrap);
+/* number is as above. */
 int show_session(const struct session *s, size_t number, bool json, bool path_only);
 
 #endif

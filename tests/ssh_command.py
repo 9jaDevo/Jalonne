@@ -81,6 +81,18 @@ exec "$REAL_GIT" upload-pack "$HOME/origin.git"
     configure("ssh -i ~/.ssh/school -o IdentitiesOnly=yes -o BatchMode=no")
     receipt(args=["-i", str(tmp / ".ssh/school"), "-o", "IdentitiesOnly=yes",
                   "-o", "BatchMode=no"])
+    # Apple's ssh accepts UseKeychain as a plain option. Keep the user's
+    # identity argument and the three enforced noninteractive options.
+    for option in ("UseKeychain=yes", "uSeKeYcHaIn=No",
+                   "UseKeychain yes", "usekeychain no"):
+        command = "ssh -i ~/.ssh/school -o " + shlex.quote(option)
+        receipt(args=["-i", str(tmp / ".ssh/school"), "-o", option],
+                environment={"GIT_SSH_COMMAND": command})
+        configure(command)
+        receipt(args=["-i", str(tmp / ".ssh/school"), "-o", option])
+    for denied in ("ProxyCommand=./wrapper", "PKCS11Provider=./lib.so"):
+        receipt(UNSUPPORTED, environment={"GIT_SSH_COMMAND":
+                "ssh -i ~/.ssh/school -o UseKeychain=yes -o " + denied})
     # Quoting survives, and an absolute path with spaces is still ssh.
     configure(shlex.quote(str(tmp / "my keys/ssh")) +
               """ -i "/a b" -l '%h $(wrapper) "x"'""")
@@ -172,6 +184,9 @@ exec "$REAL_GIT" upload-pack "$HOME/origin.git"
     receipt(args=accepted, environment=system)
     unset()
     receipt("system SSH command ignored", environment=system)
+    receipt("system SSH command ignored", program=tmp / "my keys/ssh",
+            environment=dict(system, GIT_SSH=str(tmp / "my keys/ssh")))
+    receipt(args=["-i", "/env"], environment=dict(system, GIT_SSH_COMMAND="ssh -i /env"))
     configure("ssh")
 
     # Repository configuration never applies, with or without a user setting.

@@ -600,6 +600,7 @@ with tempfile.TemporaryDirectory(prefix="jalonne-local-") as directory:
     shown = {c["detail"]: c for c in local("--show-paths", code=1)["checks"]}
     assert shown["node_modules"]["matches"] == ["node_modules"]
     assert shown["node_modules"]["match_count"] == 1
+    assert "hint" not in shown["node_modules"] and "hint" not in shown["*.js"]
     assert shown["*.js"]["matches"] == modules[:10] and shown["*.js"]["match_count"] == 12000
     assert shown["zz/late.O"]["observed"] == "absent"
     env["GIT_ALLOW_PROTOCOL"] = "file"  # Receipt needs a local bare remote.
@@ -610,6 +611,8 @@ with tempfile.TemporaryDirectory(prefix="jalonne-local-") as directory:
                              "--spec", spec, "--json", code=1))
     remote = [(*row[:3], remote_listing if row[3] == listing else row[3]) for row in expected]
     assert verdicts(receipt, "tree_listing") == [remote[0], remote[3], *remote], receipt
+    receipt_text = run(binary, "receipt", "--spec", spec, code=1)
+    assert remote_listing.encode() in receipt_text and b"00000.js" not in receipt_text
     print("ok rules in a commit with more than 1 MiB of tree records")
 
     # Nothing is published before Git ends well after a complete record, however much
@@ -744,7 +747,7 @@ else:
     shown = run(*command, "--show-paths", code=1)
     base = json.loads(run(*command, "--json", code=1))
     full = json.loads(run(*command, "--json", "--show-paths", code=1))
-    assert b"private" not in shown and b"\x1b" not in shown
+    assert b"private" not in plain + shown and b"\x1b" not in shown
     # Without the option, each failed exclusion names it, and no entry.
     hint = f"  hint: {listing}\n".encode()
     assert plain.count(hint) == 3 and hint not in shown and b"m00.o" not in plain, plain
@@ -765,6 +768,7 @@ else:
     encoded = odd.encode().decode("latin-1")
     assert listed == [None] * 5 + [
         ["build"], [encoded] + [f"m{n:02}.o" for n in range(9)], None, []]
+    assert not any("hint" in r for r in rows if r["id"] == "forbidden_path" and r["status"] == "FAIL")
     for row in base["checks"]:
         if row.get("hint") == listing:
             del row["hint"]

@@ -2,7 +2,8 @@ CC ?= cc
 CFLAGS ?= -O2 -g
 WARN = -std=c17 -Wall -Wextra -Wpedantic
 VERSION = $(shell cat VERSION)
-DEFINES = -DJARVIS_VERSION='"$(VERSION)"'
+# Keep file sizes and inode numbers representable on 32-bit libc as well.
+DEFINES = -DJARVIS_VERSION='"$(VERSION)"' -D_FILE_OFFSET_BITS=64
 # Strict POSIX/XSI feature sets hide O_NOFOLLOW and SIGWINCH in Apple's SDK.
 ifeq ($(shell uname -s),Darwin)
 DEFINES += -D_DARWIN_C_SOURCE
@@ -143,6 +144,7 @@ TEST_SCRIPTS = \
 	tests/sweep_guards.py \
 	tests/sweep_failure.py \
 	tests/push_destination.py \
+	tests/quickstart_cdpath.py \
 	tests/saved_env.py \
 
 # Tests create UTF-8 paths and arguments even when the runner uses a legacy locale.

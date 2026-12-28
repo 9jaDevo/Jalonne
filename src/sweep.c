@@ -468,15 +468,17 @@ static void row(const struct history *h, const struct observation *obs,
 int sweep(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--help")) {
-        puts("j sweep [--json]   Inspect up to 32 trusted, explicitly paused worktrees.\n"
+        puts("j sweep [--alerts | --json]   Inspect up to 32 trusted, explicitly paused worktrees.\n"
+             "--alerts hides CLEAN rows, retaining original session numbers. Text only.\n"
              "Offline, current branches only. No live verification, transfer or saved notes.\n"
              "Local tags are not inspected. Use j departure inside a project.\n"
              "Exit 0 clean, 1 review, 2 incomplete, 64 invalid arguments.");
         return 0;
     }
     bool json = argc == 2 && !strcmp(argv[1], "--json");
-    if (argc != 1 && !json) {
-        fputs("Usage: j sweep [--json]\n", stderr);
+    bool alerts = argc == 2 && !strcmp(argv[1], "--alerts");
+    if (argc != 1 && !json && !alerts) {
+        fputs("Usage: j sweep [--alerts | --json]\n", stderr);
         return 64;
     }
     struct history *h = malloc(sizeof *h);
@@ -512,7 +514,8 @@ int sweep(int argc, char **argv)
     for (size_t i = 0; i < h->count; i++) {
         struct observation obs = {0};
         int code = sweep_inspect(&h->items[i], &obs, o);
-        row(h, &obs, i + 1, code, json);
+        if (!alerts || code)
+            row(h, &obs, i + 1, code, json);
         absent |= obs.worktree == &unavailable;
         unfetched |= obs.embedded == MODULES_NOT_FETCHED;
         for (size_t j = GAP_NONE + 1; j < GAP_COUNT; j++)
@@ -532,14 +535,16 @@ int sweep(int argc, char **argv)
     else if (!h->count)
         puts("Nothing to inspect. Use j pause in each project you want to review.");
     else {
+        if (alerts && !result)
+            puts("No alerts. All paused projects are clean.");
         /* A dropped project is not recorded, so only say that there can be one. */
         if (h->count == SESSION_LIMIT)
             printf("Limit of %d projects reached: older ones may have been dropped and are not "
                    "checked. Run j departure in their folder.\n", SESSION_LIMIT);
         if (comparable)
-            puts("Revision changed: j resume N --changes lists committed paths (N is the row number).");
+            puts("Revision changed: j resume N --changes lists committed paths (N is the displayed session number).");
         if (commits[SAVED_COMMIT_UNREFERENCED])
-            puts("Saved commit in no branch or tag: an amend or a rebase also causes this.\n"
+            puts("Saved commit in no branch or tag: an amend, a rebase or a squash merge followed by deleting the branch also causes this.\n"
                  "Review it with j resume N before you record a new pause.");
         if (commits[SAVED_COMMIT_UNKNOWN])
             puts("Saved commit unknown: Git could not tell whether a branch or tag still contains it.");

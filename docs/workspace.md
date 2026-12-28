@@ -77,7 +77,7 @@ If a tool already produces your next step, send the text through a pipe or redir
 
 Jalonne reads until EOF or the input limit. It removes one final LF or CRLF and preserves internal line breaks. The remaining note must be 1 to 1024 bytes and contain no NUL. Empty, oversized or interactive input returns 64. A read error returns 2. Invalid input leaves saved entries unchanged. Choose exactly one note source. Use `j pause -- --stdin` to save the literal word `--stdin`. Keep secrets out of notes and use `--json` only if you intend to print the note.
 
-Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
+Plain `j resume` and the dashboard detail view show each saved line break as a new line, indented below the value column so that note text cannot pose as a report label. Carriage returns, tabs, escapes and bidirectional controls stay escaped, so a CRLF break shows `\u000d` before the new line. The directional marks U+061C, U+200E and U+200F appear as `\u061c`, `\u200e` and `\u200f` in notes, paths and names. Ordinary Arabic and Hebrew letters remain unchanged. The sweep note preview stays on one row and marks each break with `↵` (`|` without a UTF-8 locale).
 
 ## Pause from a Git hook
 
@@ -90,6 +90,8 @@ Any other value, such as one pointing at another repository after the hook chang
 Recent lists up to 32 entries in order of last pause, newest first. Saving a 33rd distinct project drops the oldest entry. The list omits notes. Numbers can change after another pause or deletion.
 
 The text output of that pause names the dropped project, as [`j forget`](#forget-one-saved-session) does. Run `j departure` in its folder, because `j sweep` no longer checks it. To make room, run `j forget` on a project you have finished. The oldest entry is dropped even if the folder of another entry is missing, because that folder can be on a disconnected disk.
+
+If a saved position is absent, `j resume N` and `j forget N` return 1 and leave history unchanged. This includes `33` and larger positive numbers. Zero, signed numbers and non-digits return 64.
 
 Use a name when the position changes. If you have paused both `team/api` and `labs/api`, the short name `api` is ambiguous. Use a longer suffix or the full saved path.
 
@@ -111,7 +113,7 @@ If the current commit is not the saved one, resume asks Git whether the current 
 
 | Warning | What it means | What to do |
 | --- | --- | --- |
-| No branch or tag in this checkout contains the saved commit | An amend or a rebase of your own does this. So does `git pull --rebase` after a teammate force-pushed the branch without your commit, and your work is then no longer in it. | Review `j resume N --changes` and the saved commit before you record a new pause. To keep the commit, give it a branch with `git branch NEW_NAME COMMIT`. |
+| No branch or tag in this checkout contains the saved commit | An amend, a rebase or a squash merge followed by deleting the branch does this. So does `git pull --rebase` after a teammate force-pushed the branch without your commit, and your work is then no longer in it. | Check that the work is in the main branch, for example with `git diff COMMIT main`, and review `j resume N --changes` before you record a new pause. To keep the commit, give it a branch with `git branch NEW_NAME COMMIT`. |
 | The saved commit is not available in this checkout | The commit is not in this repository, for example in a new clone after unpushed work, after a rebase and garbage collection, in a shallow clone that starts later, or in a clone that did not fetch its branch. Resume does not claim a cause. | Check unfetched branches, old checkouts and backups before you record a new pause. |
 | Cannot tell whether a branch or tag still contains the saved commit | A Git query failed, an [alternate store](departure.md#borrowed-history) is unavailable, a folder of refs in the Git directory cannot be read, the commit is here but the history is shallow, or this is a [partial clone](departure.md#objects-that-a-partial-clone-has-not-fetched) and the server can still send the commit. | Check the commit before you record a new pause. |
 
@@ -128,13 +130,14 @@ In JSON, ordinary `resume` and each `sweep` row have `saved_commit`: `contained`
 
 ### When the saved path is unavailable
 
-Plain resume then says what it found at the saved path. Your note and the saved entry stay unchanged.
+Plain resume and the interactive saved context view in `j -i` then say what was found at the saved path and what to do next. Your note and the saved entry stay unchanged.
 
 - Nothing exists there. Jalonne cannot tell why, so check these three cases in order:
   1. If the project is on a disk that is not connected, connect it and try again.
   2. If the project moved, [move the note](#move-a-note-after-renaming-a-project) with a new pause first, and forget the old entry only afterwards.
   3. If you deleted the project and no longer need the note, run the `j forget N` that resume prints. This [removes the entry and its note](#forget-one-saved-session), so the project no longer appears in `j sweep`.
 - The folder was renamed, and only the letter case of its path changed. A volume that ignores case still finds it under the old name. [Move the note](#move-a-note-after-renaming-a-project): pause in that folder first, then forget the old entry. This message needs a saved path without symbolic links and a `.git` under the new name. Sweep still calls the worktree unavailable.
+- The saved path is itself a symbolic link. Jalonne does not open a link, and the output does not show its target. Run `j pause` with the note in the real folder, then forget the old entry.
 - The path exists but cannot be opened as the saved repository, for example because its `.git` is gone or a folder above it became a symbolic link. Check its `.git` before you change anything there.
 - The folder exists but you cannot open it. Check your access to it.
 - The path cannot be checked, for example because a folder above it is not accessible. The project may still be there.
@@ -190,6 +193,7 @@ Pause, recent, resume and forget exit 2 and name the cause when Jalonne can iden
 | Cause | What to do |
 | --- | --- |
 | No space, quota or file size limit | Free space or raise the limit, then retry. |
+| Disk or network filesystem I/O error | Check the disk or network connection and retry when it works again. A history file that cannot be read now is not necessarily damaged. Do not use `j forget --all` for this error. |
 | Home disk read-only or with fixed permissions | The default state directory under your home cannot be created or given the required private permissions. Set `XDG_STATE_HOME` to an absolute directory on a writable local disk that you own, and keep the same value for later commands, as in `export XDG_STATE_HOME=/path/to/private/state`. Entries saved earlier stay in the old directory. |
 | Filesystem without file locks | Some network homes offer no working locks. Pause and forget then change nothing, because a write without a lock could lose another update. Set `XDG_STATE_HOME` to an absolute directory on a local disk, and keep the same value for later commands. Entries saved earlier stay in the old directory. |
 | State directory inside the worktree or scan root | Common when your home directory is itself a Git repository. `j doctor` reports it from that worktree. Set `XDG_STATE_HOME` to an absolute directory outside it, and keep the same value for later commands. |

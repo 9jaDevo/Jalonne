@@ -655,9 +655,14 @@ static bool destination_url(struct report *r, struct output *o, const char *root
     }
     enum identity identity = identify(o, -1, root, url);
     if (identity != DISTINCT) {
-        if (r)
+        if (r) {
+            if (identity == INSPECTED)
+                r->hint = "check the address with git remote -v, or pass another with --remote";
+            else if (git_last_failure() == GIT_COMPLETED)
+                r->hint = "check your access to the remote's folder with git ls-remote, then run receipt again";
             check(r, "remote", UNKNOWN, identity == INSPECTED ?
                   "remote is the inspected repository" : why("local remote unverified"));
+        }
         return false;
     }
     return true;
@@ -2045,7 +2050,7 @@ static void inspect(struct report *r, struct output *o, struct options *opt, boo
     char *remote = initial.remote, *ref = initial.ref, fetch[WIDTH], final_fetch[WIDTH];
     int probe = GIT(o, "version");
     if (probe) {
-        check(r, "git", UNKNOWN, why(git_probe_failure(probe)));
+        check(r, "git", UNKNOWN, git_missing() ? GIT_REQUIRED : why(git_probe_failure(probe)));
         return;
     }
     if (worktree_root(o, ".", root, sizeof root)) {

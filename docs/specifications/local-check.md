@@ -1,6 +1,6 @@
 # Local checklist schema 1
 
-Run `j spec check FILE --json` for one JSON object. Require `schema` equal to 1 and `scope` equal to `local_commit`. The source is `HEAD` by default or `explicit` with `--commit OID`. The result makes no claim about a server, work in progress or academic acceptance.
+Run `j spec check FILE --json` for one JSON object. Require `schema` equal to 1 and `scope` equal to `local_commit`. The source is `HEAD` by default or `explicit` with `--commit OID`. The result makes no claim about a server, work in progress or academic acceptance. Follow the [schema 1 compatibility rules](../commands.md#json-compatibility): ignore unknown additional members and accept new check IDs while still reading their status and the process exit code.
 
 For a two-line checklist with the header followed by `require Makefile`, a missing file produces a report like this one. The example uses a synthetic commit ID.
 
@@ -16,6 +16,8 @@ For a two-line checklist with the header followed by `require Makefile`, a missi
   "exit_code": 1
 }
 ```
+
+To inspect a bare repository, name it explicitly with `GIT_DIR`, for example `GIT_DIR=. j spec check FILE --json` from inside the bare repository. If Git cannot discover another repository and `GIT_DIR` is unset, the commit check reports `UNKNOWN` with detail `Git worktree unavailable`, every rule check is `UNKNOWN`, and the command exits 2. See the [repository discovery rules](../privacy.md).
 
 ## Check reference
 

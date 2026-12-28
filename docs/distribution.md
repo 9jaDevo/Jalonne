@@ -47,6 +47,8 @@ set -gx PATH "$HOME/.local/bin" $PATH
 
 Then `command -v j` should print `~/.local/bin/j` as a full path. These commands put that directory first, ahead of any other `j`. With another prefix, use its `bin` directory. To keep the setting, add the line to your shell startup file yourself.
 
+Shells remember where they previously found a command. If `j` already ran earlier in the same session, an install, an upgrade to another directory, or a removal can leave that shell running or reporting the previous copy — including in `command -v j` and `j --version` — or failing with `No such file or directory` after removal even when another `j` is on PATH. Open a new terminal, or run `hash -r` in Bash, Zsh or another POSIX shell to clear the cached path.
+
 ### Upgrade a source install
 
 `make install` never replaces an existing `j`, and it keeps no record of what it installed. Check the old copy yourself and move it aside. In the verified 0.9.0 checkout, run `make` and `make test`. Then inspect the installed command, using the same prefix as before. Run it only if you recognize it as your Jalonne copy. These commands replace version 0.8.1. For an older one, write its number instead.
@@ -90,6 +92,12 @@ python3 scripts/install.py "$ARCHIVE" --sha256 "$DIGEST"
 If the manifest has no line for the file name, DIGEST is empty and the installer refuses to continue. Never set DIGEST from `sha256sum` or `shasum` run on the download itself. Such a digest always matches and proves nothing about where the file came from.
 
 The installer verifies the archive before processing it and only writes the executable. It uses `~/.local/bin/j` by default. Choose another trusted directory with `--prefix DIR`. A symbolic link above the `bin` directory, such as a system `/home` link to `/var/home` or `/tmp` on macOS, is followed under the same [rule as above saved state](decisions/002-session-storage.md#symlinks-above-the-state-directory): root or you own it, only root can change the directory holding it, its target exists and contains no `..`, and no more than 8 links are followed. The `bin` directory and `j` must not be links. A refusal names the link and, when possible, the physical `--prefix` to use if you trust where it leads. The installer keeps the checked `bin` directory open and writes only there. If the path leads elsewhere before `j` is put in place, it stops, leaves any existing `j` unchanged and says so. If that happens at the last moment, it reports that `j` went to the checked directory. Directories it created may remain. Check the existing executable before using `--replace` for an update or rollback. The installer does not run the downloaded program. A checksum distributed alongside an archive detects accidental corruption but cannot authenticate the publisher. Never execute an installer from an unverified download.
+
+### Remove a manually installed copy
+
+Use this for a native archive installed with `scripts/install.py` or a source install whose original build is gone. Find the installed executable with `command -v j` and check it against the prefix you originally used. For the default prefix, inspect `ls -l "$HOME/.local/bin/j"`. If you recognize it as your regular Jalonne executable, confirm it by running `"$HOME/.local/bin/j" --version`. Remove just that file with `rm -i -- "$HOME/.local/bin/j"`. Substitute the exact installed path for a custom prefix. Use the package manager for a Homebrew or Debian installation.
+
+Removing the binary leaves saved sessions and the project index on disk. If you intend to clear either one, see the [state commands](#install-from-source) before removing the binary.
 
 ## Install the Debian package
 

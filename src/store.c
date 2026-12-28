@@ -15,8 +15,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
+
+/* Large file support is part of the build ABI, not the saved-file format. */
+#if defined(__linux__) || defined(__APPLE__)
+_Static_assert(sizeof(off_t) * CHAR_BIT >= 64, "Jalonne requires 64-bit file offsets");
+_Static_assert(sizeof(ino_t) * CHAR_BIT >= 64, "Jalonne requires 64-bit inode numbers");
+#endif
 
 #define FILE_NAME "sessions.v1"
 #define MAGIC "JARVIS1"
@@ -163,6 +170,9 @@ const char *state_failure(void)
         return "The state filesystem does not support file locks. Set XDG_STATE_HOME to "
                "a directory on a local disk.";
     switch (errno) {
+    case EIO:
+    case ESTALE:
+        return "The disk or network filesystem reported an I/O error. Check it and retry.";
     case ENOSPC:
     case EDQUOT:
     case EFBIG:

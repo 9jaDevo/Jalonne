@@ -48,11 +48,12 @@ def snapshot():
     return {p.relative_to(home): p.read_bytes() for p in home.rglob("*") if p.is_file()}
 
 
-def terminal_lines(cwd, columns, code=0, **extra):
+def terminal_lines(cwd, columns, code=0, plain=True, **extra):
     master, slave = pty.openpty()
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, columns, 0, 0))
-        proc = sp.run([BIN, "--plain"], cwd=cwd, env={**env, "GIT_TRACE2_EVENT": str(trace), **extra},
+        args = [BIN, "--plain"] if plain else [BIN]
+        proc = sp.run(args, cwd=cwd, env={**env, "GIT_TRACE2_EVENT": str(trace), **extra},
                       stdin=sp.DEVNULL, stdout=slave, stderr=sp.PIPE, timeout=10)
         assert proc.returncode == code and not proc.stderr, proc.stderr
         data = b""
@@ -103,6 +104,44 @@ with tempfile.TemporaryDirectory(prefix="jarvis-dashboard-") as directory:
         refused = run(home, BIN, *args, code=64)
         assert not refused.stdout and refused.stderr.decode() == message, (args, refused.stderr)
     assert not list(home.iterdir()), "dashboard initialized an empty home"
+
+    # The terminal's codeset controls decorative rules, not path decoding or JSON.
+    # musl provides C.UTF-8 even on minimal images without the locale utility.
+    locales = ["C.UTF-8"]
+    if shutil.which("locale", path=env["PATH"]):
+        locales = run(home, "locale", "-a").stdout.decode().splitlines()
+    utf8_locale = next((name for name in locales
+                        if name.lower().replace("-", "").endswith("utf8")), None)
+    c_lines = terminal_lines(home, 80, plain=False, LC_ALL="C", NO_COLOR="1",
+                             LANG=utf8_locale or "C")
+    assert any(line.startswith("-" * 20) for line in c_lines), c_lines
+    assert not any("─" in line for line in c_lines), c_lines
+    unset_lines = terminal_lines(home, 80, plain=False, NO_COLOR="1")
+    assert any(line.startswith("-" * 20) for line in unset_lines), unset_lines
+    for legacy_locale in ("en_US", "en_US.ISO8859-1", "zh_CN", "ja_JP.eucJP"):
+        if legacy_locale in locales:
+            legacy_lines = terminal_lines(home, 80, plain=False, LC_ALL=legacy_locale, NO_COLOR="1")
+            assert any(line.startswith("-" * 20) for line in legacy_lines), legacy_lines
+            assert not any("─" in line for line in legacy_lines), legacy_lines
+    if utf8_locale:
+        utf8_lines = terminal_lines(home, 80, plain=False, LC_ALL=utf8_locale, NO_COLOR="1")
+        assert any(line.startswith("─" * 20) for line in utf8_lines), utf8_lines
+        ctype_lines = terminal_lines(home, 80, plain=False, LC_CTYPE="C",
+                                     LANG=utf8_locale, NO_COLOR="1")
+        assert any(line.startswith("-" * 20) for line in ctype_lines), ctype_lines
+        plain_lines = terminal_lines(home, 80, LC_ALL=utf8_locale)
+        assert any(line.startswith("-" * 20) for line in plain_lines), plain_lines
+
+        accented = tmp / "café"
+        run(tmp, "git", "init", "-b", "main", accented)
+        c_json = dashboard(accented, "--json", LC_ALL="C")
+        assert c_json["current"]["root"] == str(accented)
+        utf8_json = dashboard(accented, "--json", LC_ALL=utf8_locale)
+        # The snapshots include the inspection time, which may change between calls.
+        for data in (c_json, utf8_json):
+            assert isinstance(data["current"].pop("saved"), int)
+        assert c_json == utf8_json
+        assert "café" in "\n".join(terminal_lines(accented, 80, LC_ALL="C"))
 
     repo = home / "example"
     run(home, "git", "init", "-b", "main", repo)

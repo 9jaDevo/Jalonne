@@ -46,6 +46,10 @@ If the nearest `.git` is damaged, Git can silently pass over it and use a reposi
 
 If the current branch tracks a remote whose address is a path or a `file://` URL, the report adds upstream_remote. The commits may then exist only on this machine, even when they match the cached upstream. The check is SKIPPED and does not change the exit code, because Jalonne cannot tell a folder on this disk from a network share or a removable drive. Confirm where that folder is before you leave. Git's `url.*.insteadOf` rewriting is applied first and the address is never printed. The same row appears when a push address of that remote is a path, as after `git remote set-url --push origin FOLDER`, even if the fetch address is a server: `git push` then moves the cached branch although only the folder got the commits. The row stays when the server has them as well, because the cache cannot tell. `git fetch` updates the cached branch from the fetch address. A drive letter, a colon and a slash or backslash, such as `C:/Users/me/backup.git`, also make an address a path: Git for Windows writes it for a folder, and a clone on a Windows drive can be opened from WSL. Git in WSL cannot fetch from it, so run `git fetch` in Windows. `host:path` stays a server, even with a host of one letter, unless a slash follows the colon. Other SSH and HTTPS remotes add no row, although they can also name this machine. If the address cannot be read, the check is UNKNOWN and the exit code is 2. When the current branch passes only because another cached remote branch holds its commits, the same row appears if any counted remote is such a path.
 
+### Reconnect worktrees after moving a repository
+
+Keep both the main repository and the linked checkouts. After moving the main repository, run `git worktree repair` from its new directory. If linked checkouts moved too, pass their new paths in the same command, for example `git worktree repair /new/path/to/linked-checkout`. Then run `git worktree list` in the main repository and `git status` in each linked checkout. Avoid pruning or deleting a checkout before repairing its link.
+
 ### Remotes without an address
 
 A global `remote.NAME.fetch` line, often added to fetch pull requests, applies to every clone, including those that have no remote of that name. `git remote -v` then lists the name without an address. If no cached ref exists that this line or the `HEAD` of that remote could have written, the remote changes nothing for a detached HEAD or a [recorded submodule commit](#submodule-commits-that-others-cannot-fetch). For a pattern, departure looks in the whole directory that the line writes to. It looks only when no other cached branch holds the commit. This takes one more Git process, and one for each such line. If a ref is there, Git fails or there are more than 16 such lines, the remote counts as not compared, because its refs may come from anywhere. So does a remote that has only a push address, or one whose address cannot be read.
@@ -153,7 +157,7 @@ git config --add remote.origin.fetch '+refs/tags/*:refs/remotes/origin/tags/*'
 git fetch origin
 ```
 
-The alert stays ended after `git fetch --prune`. **A tag whose commit is missing from the server still warns**, until `git push origin TAG` publishes it. The comparison looks at commits, not at names: a tag that you never pushed passes if a cached branch or tag of the server contains its commit. `j receipt --tag NAME` checks one tag by name.
+The alert stays ended after `git fetch --prune`. **A tag whose commit is missing from the server still warns**, until `git push origin tag TAG` publishes it. The comparison looks at commits, not at names: a tag that you never pushed passes if a cached branch or tag of the server contains its commit. `j receipt --tag NAME` checks one tag by name.
 
 For one tag without changing the settings, ask the server for it:
 
@@ -493,15 +497,31 @@ When the Git call of a check times out, is killed or cannot start, the detail sa
 
 ## When every text file looks modified under WSL
 
-If you cloned with Git for Windows and run `j departure` in WSL, the modified count can include every text file, even before you edit anything. Git for Windows may have written CRLF line endings with `core.autocrlf=true`. Git in WSL uses its own configuration and may see those line endings as changes. Check `git status` and run `git ls-files --eol` in WSL. A row with `i/lf` and `w/crlf` means the index uses LF and the working copy uses CRLF.
+If `j departure` reports modified files before you edit anything, review and save any real changes first. In WSL, run `git status`, `git ls-files --eol` and `git diff`. Check which of these applies:
 
-Review and save any real edits first. Do not commit line-ending changes just to clear the warning. Use one Git installation per checkout. For work in WSL, make a separate clone with Git inside your Linux home directory and keep the Windows checkout for Git for Windows.
+- **`i/lf` and `w/crlf`.** The index has LF. Git for Windows may have written CRLF with `core.autocrlf=true`, and Git in WSL may see a change. Do not commit line endings just to clear this warning. Use one Git installation per checkout. For WSL, clone with Git inside your Linux home directory.
+- **`i/crlf` with a `text` or `eol` rule.** If the rule calls for LF in the index but the commit still contains CRLF, `git restore` cannot fix the commit. Check the rule with your team. To apply it to tracked files, run `git add --renormalize .` at the repository root, review `git diff --cached` and commit the intended [line-ending changes](rules.md#scripts-with-windows-line-ends).
+- **Only `old mode` and `new mode` in `git diff`.** Check `git diff --summary`. If the filesystem cannot reliably preserve the executable bit, `git config --local core.fileMode false` makes Git ignore those changes in this clone. Keep mode tracking on if the changes are intentional. With tracking off, stage a new script with `git add -- run.sh`, then use `git update-index --chmod=+x -- run.sh` to mark it executable in the index. Check `git diff --cached` before committing.
+
+## When a file looks modified right after a clone on macOS or Windows
+
+If a teammate on Linux commits two paths that differ only by letter case, such as `Makefile` and `makefile`, a default macOS or Windows volume can hold only one of them. If the contents differ, a fresh clone may show a modified file. Both `j departure` and `j receipt` can report it. Do not use `git add` or `git commit -a` to clear the warning. They can record the same contents under both names and leave the collision in place.
+
+List tracked paths that match except for letter case:
+
+```sh
+git ls-files | awk '{k=tolower($0); a[k]=a[k]?a[k] ORS $0:$0; c[k]++} END{for(k in c) if(c[k]>1) print a[k]}'
+```
+
+Save any local edits separately. Compare the committed versions with `git diff HEAD:Makefile HEAD:makefile` and agree with your team on what to keep. Make the fix in a clean clone on a case-sensitive filesystem where both files are visible.
+
+If you need both files, give one a distinct name with `git mv makefile makefile.extra`. If you only need `Makefile`, remove the duplicate with `git rm -- makefile`. Review `git diff --cached` before committing and pushing the change.
 
 ## Embedded Git repositories
 
 If you create or clone a repository inside another one, `git add` records only a link to its current commit, without its files. The outer repository then looks clean and can be pushed while that work stays on this machine. When the index holds such a link and the recorded `.gitmodules` declares no usable submodule at that path, the report adds embedded_repos WARNING. A clone needs both a path and a nonempty url, read the way Git reads them. It prints no path. Use `git ls-files --stage :/` and look for mode 160000.
 
-To put the files in the outer repository, run `git rm --cached DIR`, move the inner `.git` directory outside the project, then add the directory again. To keep two repositories, publish the inner one and declare it with `git submodule add`.
+To put the files in the outer repository, run `git rm --cached DIR`, move the inner `.git` directory outside the project, then add the directory again. To keep two repositories, publish the inner one first. In the outer repository, run `git rm --cached DIR` to remove the existing link from the index, then `git submodule add ADDRESS DIR` with the published address. Commit and push the change. These steps keep the files in DIR.
 
 This check reads the index and never runs Git in the inner repository. Of the others, one asks whether the [HEAD there leads to a commit](#submodule-repositories-without-a-commit). A submodule declared in `.gitmodules` with an address on another machine adds no line, and the files inside it stay outside scope. Its recorded commit is [looked up in its cached remote branches](#submodule-commits-that-others-cannot-fetch). An unreadable, unmerged or malformed recorded `.gitmodules` gives embedded_repos UNKNOWN, and so does one that a [partial clone has not fetched](#objects-that-a-partial-clone-has-not-fetched). The size of the index does not matter as long as each Git command finishes within the Git time limit. With a sparse index, links inside collapsed directories are found too, without expanding the index.
 
