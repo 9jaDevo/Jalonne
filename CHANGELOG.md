@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `j doctor` checks the optional project search index in a new `project_index` row. The row is skipped when there is no index. A damaged or unsafe `projects.v1` now makes doctor return 1, and one that cannot be read returns 2 (#7).
 - `j resume N` and `j forget N` now return 1 for missing positive positions above 32. Zero and malformed positions still return 64 (#152).
 - Saved-project selectors for resume, forget and departure accept trailing slashes added by directory completion (#154).
 - `j pause fix the bug` and `j pause -m fix` add a hint to put the note in quotes. Nothing is saved and the exit code stays 64 (#343).
