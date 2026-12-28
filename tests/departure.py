@@ -55,6 +55,10 @@ def check(code, cwd=None, locked=None, mode=0, **expected):
     report = json.loads(proc.stdout)
     assert proc.returncode == plain.returncode == report["exit_code"] == code, report
     same_advice(plain.stdout.decode(), report["checks"])
+    scope = next((c for c in report["checks"] if c["id"] == "scope"), None)
+    if scope:
+        assert scope["status"] == "SKIPPED"
+        assert scope["detail"] == "ignored files, submodule contents and reflogs excluded"
     checks = {c["id"]: c["status"] for c in report["checks"]}
     assert checks["live_remote"] == "SKIPPED"
     for key, state in expected.items():

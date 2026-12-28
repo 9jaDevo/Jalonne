@@ -58,6 +58,9 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
     result = run("pause", "--stdin", data=note.encode() + b"\r\n", cwd=one)
     assert note.encode() not in result
     assert report("resume", "--project", "api")["session"]["note"] == note
+    for selector in ("api/", "api///", str(one) + "/"):
+        assert report("resume", "--project", selector)["session"]["note"] == note
+        assert run("resume", "--path", "--project", selector) == os.fsencode(one) + b"\n"
     saved = db.read_bytes()
     too_long = "x" * 1025
     for args, message in (
@@ -72,6 +75,18 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
         assert message in proc.stderr and too_long.encode() not in proc.stderr
         if args == ("pause", "-todo"):
             assert b'j pause -- "-note"' in proc.stderr
+    quote = b'Put the note in quotes, for example j pause "next step".'
+    for args in (("fix", "the", "bug"), ("-m", "fix"), ("--message", "fix", "it")):
+        proc = sp.run([binary, "pause", *args], cwd=one, env=env, capture_output=True,
+                      timeout=15)
+        assert proc.returncode == 64 and not proc.stdout
+        assert b"See j pause --help." in proc.stderr and quote in proc.stderr
+        assert b"bug" not in proc.stderr and b"-m" not in proc.stderr
+        assert b'"-note"' not in proc.stderr
+    for args in (("-todo",), ("note", "--bogus"), ("--json", "--json")):
+        proc = sp.run([binary, "pause", *args], cwd=one, env=env, capture_output=True,
+                      timeout=15)
+        assert proc.returncode == 64 and quote not in proc.stderr
     assert db.read_bytes() == saved
     assert b'j pause -- "-note"' in run("pause", "--help")
     run("pause", "other", cwd=third)
@@ -84,7 +99,8 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
     before = db.read_bytes()
     absent = "No saved project has this name. Check j recent."
     several = "Several saved projects match. Use a longer path, such as --project team/api."
-    for query, message in (("api", several), ("API", absent), ("absent", absent), ("one/api", absent)):
+    for query, message in (("api", several), ("api/", several), ("API/", absent), ("absent", absent),
+                           ("one/api", absent), ("///", absent)):
         obj = report("resume", "--project", query, code=1)
         assert obj == {"schema": 1, "error": message, "error_code": "no_unique_project"}, obj
         for args in (("resume",), ("resume", "--path"), ("resume", "--changes"), ("forget",)):
@@ -173,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
     assert b"Warning" not in run("pause", "PRIVATE_NOTE", cwd=new)
     run("forget", "--project", old)
     assert b"PRIVATE_NOTE" in run("resume", "--project", new)
-    run("forget", "--project", new)
+    run("forget", "--project", str(new) + "/")
     # JSON reports the same two losses as booleans that are always present.
     def losses(*args, **kwargs):
         raw = run("pause", *args, "--json", **kwargs)
@@ -240,7 +256,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
                 assert report("resume", "--project", selector)["session"] == saved
                 path = run("resume", f"--project={selector}", "--path")
                 assert path == os.fsencode(saved["root"]) + b"\n"
-            checks = report("departure", "--project", query, code=2)["checks"]
+            checks = report("departure", "--project", query + "/", code=2)["checks"]
             assert not any(c["id"] == "project" for c in checks), checks
         run("resume", "--project", f"ete {number}", code=1)
         run("resume", "--project", unicodedata.normalize(form, f"Été {number}"), code=1)

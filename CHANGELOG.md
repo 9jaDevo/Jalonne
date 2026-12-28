@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+- `j doctor` checks the optional project search index in a new `project_index` row. The row is skipped when there is no index. A damaged or unsafe `projects.v1` now makes doctor return 1, and one that cannot be read returns 2 (#7).
 - `j resume N` and `j forget N` now return 1 for missing positive positions above 32. Zero and malformed positions still return 64 (#152).
+- Saved-project selectors for resume, forget and departure accept trailing slashes added by directory completion (#154).
+- `j pause fix the bug` and `j pause -m fix` add a hint to put the note in quotes. Nothing is saved and the exit code stays 64 (#343).
 - The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
 - A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
 - Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
@@ -16,6 +19,8 @@
 - Resume says when the saved path is a symbolic link, not a repository, and advises to run `j pause` in the real folder (#490).
 - Source checkouts keep LF line endings with `core.autocrlf=true`. The quickstart demo stays in its temporary directory even with `CDPATH` set (#686, #685).
 - Builds use 64-bit file offsets and inode numbers, including on 32-bit Linux, avoiding false worktree errors on filesystems with large inode numbers. Saved history formats stay unchanged ([#365](https://github.com/Fallrod2/Jalonne/issues/365)).
+- Departure names reflogs among the exclusions in its scope line (#155).
+- The installer names the expected archive and the reported platform when it refuses a file, with advice for an unpacked `.tar` and for an x86_64 Python on a Mac (#712).
 
 ## [0.9.0](https://github.com/Fallrod2/Jalonne/releases/tag/v0.9.0) — 2026-12-25
 
