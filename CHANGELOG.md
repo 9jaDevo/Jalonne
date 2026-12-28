@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `j resume N` and `j forget N` now return 1 for missing positive positions above 32. Zero and malformed positions still return 64 (#152).
+- Saved-project selectors for resume, forget and departure accept trailing slashes added by directory completion (#154).
 - The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
 - A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
 - Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
