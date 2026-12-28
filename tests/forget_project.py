@@ -155,7 +155,15 @@ with tempfile.TemporaryDirectory(prefix="jalonne-forget-") as directory:
     before = worktrees()
 
     # A missing position is a selection miss, not a storage failure.
-    run("forget", str(len(initial) + 1), code=1)
+    for position in (str(len(initial) + 1), "32", "33", "9" * 30):
+        run("forget", position, code=1)
+        run("resume", position, code=1)
+        error = json.loads(run("resume", position, "--json", code=1))
+        assert error["error_code"] == "no_unique_project"
+        assert db.read_bytes() == original
+    for invalid in ("0", "000", "-1", "+1", "33x"):
+        run("forget", invalid, code=64)
+        run("resume", invalid, code=64)
     assert db.read_bytes() == original and worktrees() == before
 
     for query in ("api", "API", "absent", "one/api", "/lab one/api", "myap"):

@@ -205,6 +205,8 @@ Proof is unavailable when Git reports a problem while reading attributes, for sp
 
 Save context explicitly, list projects in newest-first order and compare a saved branch and commit with the current worktree. No checkout or upload occurs. To save the literal note `-h`, run `j pause -- -h`.
 
+For `j resume N` and `j forget N`, use decimal digits only. A positive position with no saved entry returns 1, including positions above 32. Zero, signs and non-digits return 64.
+
 Use `j pause --stdin` with a pipe or redirected file, or `j pause --keep-note` to refresh counts and the revision while preserving the previous note for this worktree. Plain `j pause` still clears the note. Use `j resume --project api` to select a unique saved directory name, or `--project lab/api` to disambiguate. For a name beginning with a dash, use the unambiguous form `--project=-lab`. No match or multiple matches return 1. See [workspace input and matching](workspace.md#resume-by-project).
 
 Pause and resume compare the branch and commit again at the end. After a change they inspect the project once more, and exit 2 if it [keeps changing](workspace.md#when-the-branch-or-commit-changes-during-the-command). Pause then saves nothing.

@@ -87,6 +87,8 @@ Any other value, such as one pointing at another repository after the hook chang
 
 Recent lists up to 32 entries in order of last pause, newest first. Saving a 33rd distinct project drops the oldest entry. The list omits notes. Numbers can change after another pause or deletion.
 
+If a saved position is absent, `j resume N` and `j forget N` return 1 and leave history unchanged. This includes `33` and larger positive numbers. Zero, signed numbers and non-digits return 64.
+
 Use a name when the position changes. If you have paused both `team/api` and `labs/api`, the short name `api` is ambiguous. Use a longer suffix or the full saved path.
 
     j resume --project team/api
