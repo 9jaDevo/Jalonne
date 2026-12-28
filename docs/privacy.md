@@ -54,6 +54,8 @@ To recover, run `git ls-remote origin` with your remote and enter the token agai
 
 ## Saved sessions
 
+For a position above the history limit, resume and forget report a missing entry without opening saved history or printing the supplied number.
+
 Resume, sweep, `departure --project` and interactive inspections of saved worktrees refuse the following environment variables even when empty. Git hooks may set these for a different repository.
 
 - `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_INDEX_FILE` and `GIT_IMPLICIT_WORK_TREE`

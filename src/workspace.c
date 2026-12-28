@@ -802,7 +802,8 @@ int workspace(int argc, char **argv)
              "j recent [--json]        List saved projects, newest first\n"
              "j resume [N | --project NAME | --project=NAME] [--path | [--changes] [--json]]\n"
              "  --changes   List committed path changes since pause, without the note\n"
-             "j forget N | --project NAME | --project=NAME | --all   Remove saved context only");
+             "j forget N | --project NAME | --project=NAME | --all   Remove saved context only\n"
+             "  N is a positive decimal position. An absent position returns 1.");
         return 0;
     }
     for (int i = 1; i < argc; i++) {
@@ -868,9 +869,13 @@ int workspace(int argc, char **argv)
         else {
             if (!*arg || strspn(arg, "0123456789") != strlen(arg))
                 goto usage;
-            number = strtoul(arg, NULL, 10);
-            if (!number || number > SESSION_LIMIT)
+            unsigned long position = strtoul(arg, NULL, 10);
+            if (!position)
                 goto usage;
+            /* Overflow also means an absent position. Check before narrowing to size_t. */
+            if (position > SESSION_LIMIT)
+                return error_result(json, 1, CODE_NO_UNIQUE_PROJECT, no_position);
+            number = position;
         }
     }
     if (forget) {
