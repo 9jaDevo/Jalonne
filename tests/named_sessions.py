@@ -72,6 +72,18 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
         assert message in proc.stderr and too_long.encode() not in proc.stderr
         if args == ("pause", "-todo"):
             assert b'j pause -- "-note"' in proc.stderr
+    quote = b'Put the note in quotes, for example j pause "next step".'
+    for args in (("fix", "the", "bug"), ("-m", "fix"), ("--message", "fix", "it")):
+        proc = sp.run([binary, "pause", *args], cwd=one, env=env, capture_output=True,
+                      timeout=15)
+        assert proc.returncode == 64 and not proc.stdout
+        assert b"See j pause --help." in proc.stderr and quote in proc.stderr
+        assert b"bug" not in proc.stderr and b"-m" not in proc.stderr
+        assert b'"-note"' not in proc.stderr
+    for args in (("-todo",), ("note", "--bogus"), ("--json", "--json")):
+        proc = sp.run([binary, "pause", *args], cwd=one, env=env, capture_output=True,
+                      timeout=15)
+        assert proc.returncode == 64 and quote not in proc.stderr
     assert db.read_bytes() == saved
     assert b'j pause -- "-note"' in run("pause", "--help")
     run("pause", "other", cwd=third)

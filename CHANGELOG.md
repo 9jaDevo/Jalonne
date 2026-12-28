@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `j pause fix the bug` and `j pause -m fix` add a hint to put the note in quotes. Nothing is saved and the exit code stays 64 (#343).
 - The dashboard uses ASCII rules in a non-UTF-8 or unset locale (#210).
 - A live receipt accepts Apple’s `UseKeychain` SSH option without dropping the rest of your SSH command, including a selected identity file. Commands that start programs or load libraries remain refused (#627).
 - Plain workspace reports and interactive views escape the directional marks U+061C, U+200E and U+200F instead of emitting them raw or replacing them with question marks. Decoded JSON stays unchanged (#560).
