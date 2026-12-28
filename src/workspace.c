@@ -42,7 +42,8 @@ void write_text(FILE *out, const char *text, bool json)
     for (const char *p = text; *p;) {
         wchar_t wc;
         size_t n = mbrtowc(&wc, p, MB_CUR_MAX, &state);
-        if (n == (size_t)-1 || n == (size_t)-2) {
+        /* The GNU library decodes sequences above U+10FFFF, which UTF-8 excludes. */
+        if (n == (size_t)-1 || n == (size_t)-2 || wc > 0x10ffff) {
             memset(&state, 0, sizeof state);
             fprintf(out, json ? "\\u%04x" : "\\x%02x", (unsigned)(unsigned char)*p++);
             continue;
@@ -412,9 +413,61 @@ enum saved_worktree_state session_now(const struct session *s, struct session *n
     return state;
 }
 
+/* Equal except for the case of letters. Other bytes must be the same. */
+static bool same_but_case(const char *a, const char *b)
+{
+    mbstate_t first = {0}, second = {0};
+    while (*a && *b) {
+        wchar_t x, y;
+        size_t n = mbrtowc(&x, a, MB_CUR_MAX, &first);
+        size_t m = mbrtowc(&y, b, MB_CUR_MAX, &second);
+        if (n == (size_t)-1 || n == (size_t)-2 || m == (size_t)-1 || m == (size_t)-2) {
+            if (*a != *b)
+                return false;
+            memset(&first, 0, sizeof first);
+            memset(&second, 0, sizeof second);
+            n = m = 1;
+        } else if (towlower((wint_t)x) != towlower((wint_t)y))
+            return false;
+        a += n;
+        b += m;
+    }
+    return !*a && !*b;
+}
+
+/* A volume that ignores case still finds a folder under its old name. No part of the
+ * saved path may be a link, and the new name must open as a saved repository would. */
+static bool renamed_by_case(const char *root)
+{
+    char part[sizeof ((struct session *)0)->root];
+    int n = snprintf(part, sizeof part, "%s", root);
+    if (n < 0 || (size_t)n >= sizeof part)
+        return false;
+    for (char *end = part + 1;; end++) {
+        if (*end && *end != '/')
+            continue;
+        char next = *end;
+        *end = 0;
+        struct stat st;
+        if (lstat(part, &st) || !S_ISDIR(st.st_mode))
+            return false;
+        if (!next)
+            break;
+        *end = next;
+    }
+    char *actual = realpath(root, NULL);
+    struct saved_worktree worktree;
+    bool renamed = actual && strcmp(actual, root) && same_but_case(actual, root) &&
+                   saved_worktree_open(&worktree, actual) == SAVED_WORKTREE_AVAILABLE;
+    if (renamed)
+        saved_worktree_close(&worktree);
+    free(actual);
+    return renamed;
+}
+
 /* Say what is at the saved path now. Only a completed lookup proves absence. */
-void write_path_advice(FILE *out, const struct session *s, enum saved_worktree_state state,
-                       bool suggest_doctor, bool wrap)
+void write_path_advice(FILE *out, const struct session *s, size_t number,
+                       enum saved_worktree_state state, bool suggest_doctor, bool wrap)
 {
     struct stat st;
     if (!lstat(s->root, &st)) {
@@ -430,16 +483,24 @@ void write_path_advice(FILE *out, const struct session *s, enum saved_worktree_s
             fprintf(out, "         The saved path is a symbolic link, so it is not opened.\n"
                     "Next     Run j pause%s in the real folder, then forget the old entry. "
                     "This saved entry is kept.\n", *s->note ? " with the note" : "");
+        else if (renamed_by_case(s->root))
+            fprintf(out, "         The folder was renamed: only the letter case of its path changed.\n"
+                    "Next     Run j pause in that folder%s, then forget the old entry.%s"
+                    "This saved entry is kept.\n", *s->note ? " with the note" : "",
+                    wrap ? " " : "\n         ");
         else
             fputs("         The path exists, but cannot be opened as the saved repository.\n"
                   "Next     Check its .git before you change anything there. This saved entry is kept.\n",
                   out);
     } else if (errno == ENOENT || errno == ENOTDIR) {
+        const char *line = wrap ? " " : "\n         ";
         fprintf(out, "         Nothing exists at the saved path. %s kept.\n",
                 *s->note ? "The saved note is" : "This saved entry is");
         fprintf(out, "Next     Reconnect the disk if the project is on one. If the project moved, run%s"
-                "j pause there%s, then forget the old entry.\n",
-                wrap ? " " : "\n         ", *s->note ? " with the note" : "");
+                "j pause there%s, then forget the old entry.\n", line, *s->note ? " with the note" : "");
+        /* Last, because a missing folder can be on a disconnected disk. */
+        fprintf(out, "         If you deleted the project%s%srun j forget %zu.\n",
+                *s->note ? " and no longer need the note," : ",", *s->note ? line : " ", number);
     } else
         fputs("         The saved path cannot be checked, so it may still exist.\n"
               "Next     Check access to the folders above it. This saved entry is kept.\n", out);
@@ -550,7 +611,7 @@ int show_session(const struct session *s, size_t number, bool json, bool path_on
             printf("\nWarning  %s\n", *now.root && !unfinished && state == SAVED_WORKTREE_ERROR ?
                    "Current branch or commit unreadable. Try git fsck there." : cause);
             if (!*now.root && !unfinished)
-                write_path_advice(stdout, s, state, !problem, false);
+                write_path_advice(stdout, s, number, state, !problem, false);
         }
         if (*s->note) {
             fputs("Note     ", stdout);
@@ -775,8 +836,13 @@ static int pause_project(const char *note, bool json, bool keep_note)
         if (effect.nothing_kept)
             puts("Warning  No earlier note was found for this path. If the project moved,\n"
                  "         find its old entry with j recent before you forget it.");
-        if (effect.evicted)
-            puts("Warning  Project limit reached. Dropped the oldest entry and any note it had.");
+        if (effect.evicted) {
+            fputs("Warning  Project limit reached. Dropped the oldest entry and any note it had:\n"
+                  "         ", stdout);
+            write_string(effect.dropped, false);
+            puts("\n         j sweep no longer checks it. Run j departure in that folder.\n"
+                 "         To make room, run j forget on a project you have finished.");
+        }
         if (ignored > 0)
             puts("Warning  Git ignores this directory. Only the repository around it was paused.\n"
                  "         Run j departure here for the next step.");

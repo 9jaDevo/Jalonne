@@ -627,7 +627,8 @@ with tempfile.TemporaryDirectory(prefix="jarvis-pages-") as tmp:
                                     capture_output=True, text=True).stdout.split())
     missing_cause = "Nothing exists at the saved path. The saved note is kept."
     missing_next = ("Reconnect the disk if the project is on one. If the project moved, "
-                    "run j pause there with the note, then forget the old entry.")
+                    "run j pause there with the note, then forget the old entry."
+                    " If you deleted the project and no longer need the note, run j forget 1.")
     assert missing_cause in plain_missing and missing_next in plain_missing, plain_missing
 
     def missing(proc):
