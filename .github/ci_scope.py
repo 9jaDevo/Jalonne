@@ -14,8 +14,10 @@ GUIDES = {
 }
 
 
-def guides_only(event, merge, base, head):
-    if event != "pull_request" or not all((merge, base, head)):
+def guides_only(event, target, merge, base, head):
+    # A pull request keeps its results when its base changes. Compared with an old
+    # branch, a revert of main can look like a guide edit, so only trust main.
+    if event != "pull_request" or target != "main" or not all((merge, base, head)):
         return False
     # Compare exactly what checkout built, including changes from every PR commit.
     parents = subprocess.check_output(["git", "rev-list", "--parents", "-1", "HEAD"])
@@ -36,6 +38,6 @@ def guides_only(event, merge, base, head):
 
 
 if __name__ == "__main__":
-    docs = guides_only(os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_SHA"],
-                       os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
+    docs = guides_only(os.environ["GITHUB_EVENT_NAME"], os.environ.get("GITHUB_BASE_REF"),
+                       os.environ["GITHUB_SHA"], os.environ["BASE_SHA"], os.environ["HEAD_SHA"])
     print("docs_only=true" if docs else "docs_only=false")

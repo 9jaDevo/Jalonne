@@ -21,13 +21,13 @@ def put(path, mode="100644", data=b"changed"):
     git("update-index", "--add", "--cacheinfo", mode, oid, path)
 
 
-def verify(want, event="pull_request", wrong_head=False):
+def verify(want, event="pull_request", wrong_head=False, target="main"):
     tree = git("write-tree")
     head = git("commit-tree", tree, "-p", base, "-m", "change")
     merge = git("commit-tree", tree, "-p", base, "-p", head, "-m", "merge")
     git("update-ref", "HEAD", merge)
-    context = dict(env, GITHUB_EVENT_NAME=event, GITHUB_SHA=merge, BASE_SHA=base,
-                   HEAD_SHA=base if wrong_head else head)
+    context = dict(env, GITHUB_EVENT_NAME=event, GITHUB_BASE_REF=target,
+                   GITHUB_SHA=merge, BASE_SHA=base, HEAD_SHA=base if wrong_head else head)
     got = subprocess.check_output([sys.executable, "-B", SCRIPT], cwd=root, env=context)
     if got != (b"docs_only=true\n" if want else b"docs_only=false\n"):
         raise AssertionError((event, want, got))
@@ -50,6 +50,7 @@ with tempfile.TemporaryDirectory() as root:
     verify(False, "push")
     verify(False, "workflow_dispatch")
     verify(False, wrong_head=True)
+    verify(False, target="release/old")
     for path in ("src/main.c", "docs/quickstart.md", "docs/doctor.md",
                  ".github/workflows/ci.yml", "docs/new\nfile.md"):
         put(path)
