@@ -211,7 +211,7 @@ The comparison stops after 100000 directory entries in either location, or 64 di
 
 This comparison only covers individual branch files. A line missing from `packed-refs` leaves no trace to compare. If Git itself warns that it skipped a branch, for example a packed one with an invalid name, the list is incomplete as well. In a repository using reftable, Git can also omit branches from a damaged table without an error, so Jalonne may not notice. The linked worktree comparison works with both formats.
 
-Detached or unborn HEAD, branches without usable remote-tracking refs whose commits are not all on a cached remote branch, shallow history and failed queries leave evidence incomplete. Ignored files, files and other branches inside submodules, tag publication, reflogs, bisect sessions and machine-specific dependencies are outside scope. A clean result cannot confirm that another machine has your work.
+Detached or unborn HEAD, branches without usable remote-tracking refs whose commits are not all on a cached remote branch, shallow history and failed queries leave evidence incomplete. Ignored files, files and other branches inside submodules, tag publication, reflogs, bisect sessions and machine-specific dependencies are outside scope. A clean result cannot confirm that another machine has your work. Git notes and other refs outside the branches, tags and stash checked here are outside this scope. Git does not track empty directories, and mode-only changes to working files are ignored when `core.fileMode=false`.
 
 In a shallow clone, equal tips still count as a match. For different tips the missing history can hide how they relate, so the detail only says that they differ and never claims ahead, behind or diverged. The history check stays UNKNOWN and the exit code 2 in both cases. The line below it names `git fetch --unshallow`, which contacts the remote and retrieves the full history. In a [clone that writes outside `refs/remotes`](#clones-that-write-outside-refsremotes) that command can write over your local branches, so the line names `git fetch --refmap= --unshallow REMOTE BRANCH` instead. If the fetch settings cannot be read, the line is absent.
 
@@ -502,7 +502,7 @@ PASS and SKIPPED leave the exit code unchanged. WARNING and FAIL give 1. UNKNOWN
 | ID | Possible statuses | What the detail says |
 | --- | --- | --- |
 | `live_remote` | SKIPPED | No server was contacted. Always the first check. |
-| `scope` | SKIPPED | Which files are not inspected. |
+| `scope` | SKIPPED | Ignored files, submodule contents and reflogs are excluded. |
 | `runtime` | UNKNOWN | Not enough memory. Nothing was inspected. |
 | `project` | FAIL, UNKNOWN | Why `--project` could not select a project. Absent when the selection works. |
 | `repository` | UNKNOWN | Git is missing or older than 2.45, cannot start, [did not finish](workspace.md#when-git-does-not-finish), the worktree is unavailable, its commit cannot be read, or it was replaced during the check. Absent otherwise. When a `.git` entry is there and Git refuses to open it, for example because another user owns the checkout, the hint points to [`j doctor`](doctor.md). The plain output of `j receipt` and `j spec check` and the `j pause` error do the same. |

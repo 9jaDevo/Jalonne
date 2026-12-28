@@ -17,6 +17,8 @@
 - Source checkouts keep LF line endings with `core.autocrlf=true`. The quickstart demo stays in its temporary directory even with `CDPATH` set (#686, #685).
 - Builds use 64-bit file offsets and inode numbers, including on 32-bit Linux, avoiding false worktree errors on filesystems with large inode numbers. Saved history formats stay unchanged ([#365](https://github.com/Fallrod2/Jalonne/issues/365)).
 
+- Departure names reflogs among the exclusions in its scope line.
+
 ## [0.9.0](https://github.com/Fallrod2/Jalonne/releases/tag/v0.9.0) — 2026-12-25
 
 ### What you will notice
