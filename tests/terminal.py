@@ -722,8 +722,8 @@ with tempfile.TemporaryDirectory(prefix="jarvis-cursor-") as tmp:
         lines, position = screen(until(FRAME), *size)
         assert position == (0, 0) and text in "\n".join(lines), (size, position, lines)
 
-    def follow(cwd, check, **extra):
-        resize(24, 80)
+    def follow(cwd, check, size=(24, 80), **extra):
+        resize(*size)
         with sp.Popen([binary, "-i"], stdin=slave, stdout=slave, stderr=slave,
                       cwd=cwd, env={**env, **extra}) as proc:
             def change(*size):
@@ -732,7 +732,7 @@ with tempfile.TemporaryDirectory(prefix="jarvis-cursor-") as tmp:
                 return size
 
             try:
-                check((24, 80), change)
+                check(size, change)
                 os.write(master, b"q")
                 # A terminal without an alternate screen keeps its prompt below the frame.
                 assert until(b"\x1b[?1049l").endswith(b"\x1b[?2004l\x1b[?25h\x1b[999H\x1b[?1049l")
@@ -855,6 +855,25 @@ with tempfile.TemporaryDirectory(prefix="jarvis-cursor-") as tmp:
         on("p12", narrow, b"k")
 
     follow(store, bare_cwd)
+
+    # The saved branch label must not wrap and hide the controls on narrow screens.
+    branch = "topic/" + "long-" * 20 + "end"
+    long_repo = home / "p12"
+    sp.run(["git", "checkout", "-qb", branch], cwd=long_repo, env=env, check=True)
+    sp.run([binary, "pause"], cwd=long_repo, env=env, capture_output=True, check=True)
+
+    def long_branch(size, change):
+        for key in (b"", b"k"):
+            lines = on("p12", size, key)
+            row = next(line for line in lines if line.startswith("  >"))
+            clipped = row.split()[3]
+            assert clipped.endswith("~") and branch.startswith(clipped[:-1]), lines
+            assert len(clipped) > 1 and branch not in "\n".join(lines), lines
+            assert any("q quit" in line for line in lines), lines
+            if not key:
+                on("p11", size, b"j")
+
+    follow(home, long_branch, size=(14, 40))
     os.close(master)
     os.close(slave)
     print("ok cursor on the selection after moving, paging and resizing the list and sweep, "
