@@ -169,6 +169,10 @@ def exercise(shell, flags):
     assert not (home / "UNEXPECTED").exists()
     assert run(*cmd, prefix + "j go unknown || pwd", extra=extra) == os.fsencode(home) + b"\n"
     run(*cmd, prefix + "j go unknown", expected=1, extra=extra)
+    status = "$status" if shell == "fish" else "$?"
+    code = f"j go api; printf '%s\\n' {status}; pwd"
+    assert run(*cmd, prefix + code, extra=extra) == b"1\n" + os.fsencode(home) + b"\n"
+    assert run(*cmd, prefix + "j go team/api && pwd", extra=extra) == os.fsencode(team_api) + b"\n"
     run(*cmd, prefix + "j go extra words", expected=64, extra=extra)
     for tail in ("go --help", "go -h", "find --json", "--version"):
         assert run(*cmd, prefix + "j " + tail, extra=extra) == run(binary, *tail.split())
@@ -245,6 +249,9 @@ with tempfile.TemporaryDirectory(prefix="jarvis-shell-") as directory:
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="file",
                XDG_STATE_HOME=str(home / "state"))
     run("git", "init", "-b", "main", repo)
+    team_api = root / "team" / "api"
+    for project in (root / "labs" / "api", team_api):
+        run("git", "init", "-b", "main", project)
     run(binary, "scan", root)
     commands = (
         "dashboard", "scan", "find", "go", "pause",

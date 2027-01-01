@@ -341,6 +341,13 @@ with tempfile.TemporaryDirectory(prefix="jarvis-index-") as directory:
     for args, code in ((("scan", str(empty)), 0), (("find",), 0),
                        (("find", "api"), 1), (("go", "api"), 1)):
         assert "The last scan found no projects." in explain(*args, code=code)
+    # Start with a populated index again to exercise the JSON scan itself.
+    run("scan", duplicate)
+    empty_index = {"schema": 1, "root": str(empty), "projects": []}
+    assert report("scan", empty) == empty_index
+    assert report("find") == empty_index
+    run("scan", "--clear")
+    assert report("find") == {"schema": 1, "root": None, "projects": []}
     assert report("scan", duplicate)["projects"] == [str(duplicate)]
     db.chmod(0o644)
     for args in (("find",), ("scan", duplicate)):

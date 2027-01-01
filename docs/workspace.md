@@ -6,7 +6,7 @@ Run these commands from a trusted clone. A plain pause replaces the previous not
     j recent
     j resume 1
 
-Since 0.6.0, text output adds a `Warning` line when a pause clears a non-empty note or drops the oldest entry to stay within the [32-project limit](#resume-by-project). It never repeats the lost note. For a dropped project it prints the folder name, or a longer path suffix if another project has the same one, so that you can [check that project](#resume-by-project). `--json` reports the same losses as [`note_cleared` and `project_dropped`](#automation).
+Since 0.6.0, text output adds a `Warning` line when a pause clears a non-empty note or drops the oldest entry to stay within the [32-project limit](#resume-by-project). A cleared note cannot be recovered by pausing again; write it again and use `--keep-note` on the next pause to retain it. The warning never repeats the lost note. For a dropped project it prints the folder name, or a longer path suffix if another project has the same one, so that you can [check that project](#resume-by-project). `--json` reports the same losses as [`note_cleared` and `project_dropped`](#automation).
 
 Pause stores one entry per absolute worktree root. Each entry contains the local time of observation as Unix seconds, branch, revision, counts of staged, unstaged and untracked paths, and an optional note up to 1024 bytes. Renames count as delete and add. Pause saves nothing and returns 2 if Git is configured to use a [worktree elsewhere](departure.md) or one that belongs to another repository, or if the nearest `.git` is damaged. Quote a note of several words as one argument, as in `j pause "next step"`; there is no `-m` option. Pass a note beginning with a dash after `--`. Never include secrets. Arguments may be visible to local processes or saved in shell history.
 
@@ -60,7 +60,7 @@ Pause and forget take turns through a lock on `.lock` in the state directory. If
 
 ## Refresh or pipe a note
 
-Use `j pause --keep-note` from the saved checkout to record the latest branch, commit and edit counts while retaining its note. The update uses the same lock as other history changes. If no entry exists for this path, the command saves an empty note, warns that no earlier note was found and still returns 0. The warning appears in text output only.
+Use `j pause --keep-note` from the saved checkout to record the latest branch, commit and edit counts while retaining its note. The update uses the same lock as other history changes. If no entry exists for this path, the command saves an empty note, warns that no earlier note was found and still returns 0. If an entry exists but its note is empty, it warns that there was no note to keep; write a new note with `j pause NOTE`. Both warnings appear in text output only.
 
 ### Move a note after renaming a project
 
