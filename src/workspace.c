@@ -832,10 +832,13 @@ static int pause_project(const char *note, bool json, bool keep_note)
         scan_warning(&s);
         operation_warning(&op);
         if (effect.note_cleared)
-            puts("Warning  Previous note cleared. Use --keep-note to retain a note.");
+            puts("Warning  Previous note cleared. It cannot be recovered. Write it again.\n"
+                 "         Use --keep-note on the next pause to retain a note.");
         if (effect.nothing_kept)
             puts("Warning  No earlier note was found for this path. If the project moved,\n"
                  "         find its old entry with j recent before you forget it.");
+        else if (keep_note && !*s.note)
+            puts("Warning  No note to keep for this path. Write a new note with j pause NOTE.");
         if (effect.evicted) {
             fputs("Warning  Project limit reached. Dropped the oldest entry and any note it had:\n"
                   "         ", stdout);

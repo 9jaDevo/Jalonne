@@ -211,10 +211,15 @@ with tempfile.TemporaryDirectory(prefix="jarvis-named-") as directory:
         run("pause", "PRIVATE_SECOND", cwd=one)
         result = run(*args, cwd=one, data=data)
         assert cleared in result and dropped not in result
+        assert b"It cannot be recovered. Write it again." in result
+        assert b"Use --keep-note on the next pause" in result
         assert b"PRIVATE" not in result
         assert b"Warning" not in run(*args, cwd=one, data=data)
-    # Without an entry for this path there is no note to keep. An entry whose
-    # note is empty is not a missing entry.
+        kept_empty = run("pause", "--keep-note", cwd=one)
+        assert b"Warning  No note to keep for this path." in kept_empty
+        assert b"PRIVATE" not in kept_empty
+        assert report("resume", cwd=one)["session"]["note"] == ""
+    # An entry whose note is empty gets a different warning from no entry.
     absent = b"Warning  No earlier note was found for this path."
     assert absent not in run("pause", "--keep-note", cwd=one)
     old, new = home / "PRIVATE_BEFORE", home / "renamed"
